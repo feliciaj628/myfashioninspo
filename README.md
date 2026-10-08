@@ -1,0 +1,48 @@
+# My Fashion Inspo
+
+A React + Vite app that generates one outfit at a time from your personal style systems, with an AI-generated photo of the look.
+
+## What it does
+
+- **Style profile** (all optional, saved in `localStorage`): color season (12 seasons), Kibbe type (13 IDs), Kitchener style essence (7), body size for the model, style aesthetics, and likes/dislikes.
+- **Body Matrix (hidden for now)**: Ellie-Jean's width × length × shape system is built but switched off. `BODY_MATRIX_ENABLED` in `src/styleData.ts` turns it back on; a saved Body Matrix choice is kept meanwhile.
+- **Style aesthetics**: Old money, Dark academia, Cottagecore, Coastal, Y2K, Streetwear, Minimalist, Grunge, Boho, Preppy, Athleisure, Feminine. With several picked, each Generate focuses on the next one in turn.
+- **Outfit generation** (`src/engine.ts`): picks a curated outfit recipe tagged with the focused aesthetic, then the garments, ranked against researched rules for your Kibbe type and essence. Body Matrix sets necklines, hems, layer lengths and shoe/bag shapes; Kibbe sets fabric; the color season sets the palette, with colors scored so they pair well (no near-miss hues, no muddy same-lightness pairs, shoes and bag matched). Recent pieces are rotated out so consecutive looks differ. Dislikes exclude garments; a liked piece replaces the matching garment. No double denim.
+- **AI photo** (`src/catalog.ts`): a full-length lookbook image via Pollinations, with a Google Lens "find similar" link.
+- **Styling rules**: each look lists the rules that shaped it.
+
+## Run
+
+```bash
+npm install
+npm run dev   # → http://localhost:5173
+```
+
+## AI outfit photos
+
+1. Create a key at [enter.pollinations.ai](https://enter.pollinations.ai)
+2. Copy `.env.example` to `.env` and set `POLLINATIONS_KEY=sk_…`
+3. Restart `npm run dev`. The `/gen-img` proxy adds the key as an `Authorization` header, so it never ships to the client bundle.
+
+Images are generated on demand, one per click, so a look only costs credits when you ask for it.
+
+## Architecture
+
+| File | Role |
+|---|---|
+| `src/styleData.ts` | color seasons, Kibbe types (fabric + jeans guidance), essences, Body Matrix, styles, occasions |
+| `src/stylingRules.ts` | researched rules per Kibbe type, essence, style and occasion (prefer/avoid words + readable summary) |
+| `src/formulas.ts` | curated outfit recipes per occasion |
+| `src/bodyMatrix.ts` | Body Matrix cut details, clash rules, hem/length retuning |
+| `src/engine.ts` | seeded outfit generation and rule scoring |
+| `src/catalog.ts` | AI image prompt + URL |
+| `vite.config.ts` | `/gen-img` proxy to Pollinations (dev and `npm run preview`) |
+| `api/gen-img.ts` + `vercel.json` | the same proxy in production, as a Vercel function |
+
+## Deploy (Vercel)
+
+1. `npx vercel` in the project folder: log in, accept the detected Vite settings.
+2. Vercel dashboard → project → Settings → Environment Variables: add `POLLINATIONS_KEY` (Production), then `npx vercel --prod`.
+3. Settings → Domains: add `myfashioninspo.com` and `www.myfashioninspo.com`, and create the DNS records Vercel shows at your domain registrar.
+
+The proxy only forwards image generation, and successful renders are cached at the edge, but anyone who finds the site can still generate images on your key. Keep its budget capped in the Pollinations dashboard.
