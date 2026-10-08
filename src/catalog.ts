@@ -44,13 +44,26 @@ export function outfitImageUrl(outfit: {
   // Image models default to short or 3/4 sleeves on cardigans and jackets, which leaves the
   // sleeves underneath poking out; sleeved layers are spelled out as long-sleeved
   const SLEEVED_LAYER = /\b(cardigan|jacket|blazer|coat|trench|shirt worn open|bolero)\b/i;
+  // Shorthand the image model reads as a plain garment: a "band tee" came out as a blank blue
+  // shirt and a "slip skirt" as a plain long skirt, so each is spelled out as what it looks like
+  const SPELLED_OUT: [RegExp, string][] = [
+    // Band tees have no palette color, so "faded black" is the only color word on them
+    [/\bband tee\b/i, "faded black vintage rock band t-shirt with a big printed band logo on the chest"],
+    [/\bgraphic tee\b/i, "t-shirt with a big printed graphic on the chest"],
+    [/\bgraphic sweatshirt\b/i, "sweatshirt with a big printed graphic on the chest"],
+    // The palette color and "satin" come before the label, so this only adds the shape and shine
+    [/\bslip skirt\b/i, "bias-cut slip skirt with a glossy liquid sheen, like lingerie"],
+    [/\bslip dress\b/i, "slip dress with thin spaghetti straps and a glossy liquid sheen, like lingerie"],
+  ];
+  // "bias-cut satin slip skirt" would otherwise become "bias-cut satin bias-cut slip skirt"
+  const spell = (label: string) => SPELLED_OUT.reduce((s, [re, text]) => s.replace(re, text), label).replace(/\bbias-cut (.*\bbias-cut\b)/i, "$1");
   // Name every garment with color, fabric and cut: "rust soft viscose wide boat neckline blouse with wide sleeves"
   const describe = (i: (typeof outfit.items)[number]) => {
     const before = i.cut.filter((c) => !c.startsWith("with "));
     const after = i.cut.filter((c) => c.startsWith("with "));
     if (i.slot === "Layer" && SLEEVED_LAYER.test(i.label) && !/sleeve/i.test(i.label)) after.push("with full-length sleeves");
     // Self-colored pieces ("straw tote", "striped tee") already say how they look
-    return [i.ownColor ? null : i.color.name.toLowerCase(), i.fabric, ...before, i.label, ...after].filter(Boolean).join(" ");
+    return [i.ownColor ? null : i.color.name.toLowerCase(), i.fabric, ...before, spell(i.label), ...after].filter(Boolean).join(" ");
   };
   const garments = outfit.items.map(describe).join(", ");
   const hasSleevedLayer = outfit.items.some((i) => i.slot === "Layer" && SLEEVED_LAYER.test(i.label));

@@ -46,7 +46,7 @@ export const FORMULAS: Record<string, Formula[]> = {
     ] },
     { id: 'ev-blouse-skirt', styles: ['feminine', 'old-money'], pieces: [
       p('Top', ['silk blouse', 'button-up shirt', 'puff-sleeve blouse', 'tie-front blouse'], 'accent', 30, 110),
-      p('Bottom', ['pleated midi skirt', 'satin midi skirt', 'a-line midi skirt', 'bias-cut slip skirt'], 'base', 40, 130),
+      p('Bottom', ['pleated midi skirt', 'satin midi skirt', 'a-line midi skirt', 'bias-cut satin slip skirt'], 'base', 40, 130),
       p('Shoes', ['ankle boots', 'ballet flats', 'mary jane flats', 'block-heel sandals'], 'leather', 60, 180),
       p('Bag', ['shoulder bag', 'hobo bag', 'top-handle bag'], 'leather', 40, 160),
     ] },
@@ -397,7 +397,7 @@ export const FORMULAS: Record<string, Formula[]> = {
     ] },
     { id: 'dt-old-money', styles: ['old-money', 'minimalist'], pieces: [
       p('Top', ['cashmere sweater', 'silk blouse', 'fine-knit polo', 'silk button-up shirt'], 'accent', 50, 180),
-      p('Bottom', ['pleated trousers', 'wide-leg trousers', 'bias-cut slip skirt', 'pleated midi skirt'], 'base', 60, 180),
+      p('Bottom', ['pleated trousers', 'wide-leg trousers', 'bias-cut satin slip skirt', 'pleated midi skirt'], 'base', 60, 180),
       p('Layer', ['wool wrap coat', 'trench coat', 'tailored blazer'], 'second', 120, 350),
       p('Shoes', ['loafers', 'slingback heels', 'pointed-toe pumps'], 'leather', 80, 250),
       p('Bag', ['structured top-handle bag', 'leather shoulder bag'], 'leather', 80, 280),
@@ -579,7 +579,7 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Bag', ['crossbody bag', 'canvas tote'], 'leather', 25, 100),
     ] },
     { id: 'wkd-grunge-slip', styles: ['grunge'], pieces: [
-      p('Main piece', ['slip dress', 'plaid mini dress', 'knit midi dress', 'babydoll dress'], 'base', 30, 110),
+      p('Main piece', ['satin slip dress', 'plaid mini dress', 'knit midi dress', 'babydoll dress'], 'base', 30, 110),
       p('Layer', ['oversized flannel shirt', 'chunky cardigan', 'leather jacket', 'oversized denim jacket'], 'accent', 40, 160),
       p('Shoes', ['combat boots', 'chunky lug boots', 'platform boots'], 'leather', 60, 180),
       p('Bag', ['crossbody bag', 'studded shoulder bag', 'canvas tote'], 'leather', 25, 100),

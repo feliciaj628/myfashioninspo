@@ -133,8 +133,12 @@ const WASHES: Swatch[] = [
 /* Generic fabric words in formula garments; stripped when a Kibbe type supplies the fabric */
 const KIBBE_OVERRIDABLE = /\b(silk|satin|linen|wool|merino|cashmere|velvet|chiffon|fine-knit)\s+/gi;
 
+/* A slip skirt or dress is defined by its sheen: in twill or ponte it's just a plain skirt, so
+ * slip pieces keep their own fabric ("satin slip skirt") and Kibbe fabric is never applied */
+const SLIP = /\bslip\b/i;
+
 /* Garment names whose material is structural (denim, leather, knitwear, athletic): Kibbe fabric is not applied */
-const NAMES_FABRIC = /\b(denim|jeans|leather|suede|knit|cable-knit|canvas|straw|woven|lace|flannel|cotton|corduroy|puffer|fleece|track|leggings|joggers|sweatpants|biker|cargo|chinos|sweatshirt|hoodie|windbreaker|graphic|band|metallic|beaded|sequin|velvet|tweed|plaid|gingham|rugby|polo|varsity|vest|pullover|quarter-zip|half-zip)\b/i;
+const NAMES_FABRIC = /\b(denim|jeans|leather|suede|knit|cable-knit|canvas|straw|woven|lace|flannel|cotton|corduroy|puffer|fleece|track|leggings|joggers|sweatpants|biker|cargo|chinos|sweatshirt|hoodie|windbreaker|graphic|band|metallic|beaded|sequin|velvet|tweed|plaid|gingham|rugby|polo|varsity|vest|pullover|quarter-zip|half-zip|slip)\b/i;
 
 type FabricFamily = 'shirt' | 'jersey' | 'knit' | 'bottom' | 'skirt' | 'dress' | 'outer';
 
@@ -599,8 +603,9 @@ export function generateOutfits(
       if (bodyMatrix && !liked) garment = retuneLength(bodyMatrix, piece.slot, garment, pickFn, allowedWord);
 
       // Kibbe owns fabric: a generic fabric word in the formula ("silk blouse") yields to the
-      // user's Kibbe fabric. Liked garments and structural materials (denim, leather) are kept.
-      if (fabricGuide && !liked) garment = garment.replace(KIBBE_OVERRIDABLE, '').trim();
+      // user's Kibbe fabric. Liked garments, structural materials (denim, leather) and slip
+      // pieces (whose satin is the point) are kept.
+      if (fabricGuide && !liked && !SLIP.test(garment)) garment = garment.replace(KIBBE_OVERRIDABLE, '').trim();
       const family = fabricGuide && !liked && !NAMES_FABRIC.test(garment) ? fabricFamily(piece.slot, garment) : null;
       // Fabric is checked together with the garment name, so a phrase dislike like "silk
       // blouse" also rules out a silk fabric on a plain "blouse"
