@@ -45,4 +45,8 @@ Images are generated on demand, one per click, so a look only costs credits when
 2. Vercel dashboard → project → Settings → Environment Variables: add `POLLINATIONS_KEY` (Production), then `npx vercel --prod`.
 3. Settings → Domains: add `myfashioninspo.com` and `www.myfashioninspo.com`, and create the DNS records Vercel shows at your domain registrar.
 
-The proxy only forwards image generation, and successful renders are cached at the edge, but anyone who finds the site can still generate images on your key. Keep its budget capped in the Pollinations dashboard.
+**Credit protection** (anyone who finds the site can generate images on your key):
+
+- `api/gen-img.ts` only forwards image generation, with the model and size fixed server-side (keep them in sync with `src/catalog.ts`) and prompts capped at 2,000 characters. Successful renders are cached at the edge, so repeat views are free.
+- Set a **Pollen budget** on the key at enter.pollinations.ai: when it runs out, images stop instead of draining your balance.
+- Vercel → project → Firewall → New Rule: if Request Path starts with `/gen-img`, **Rate Limit** 10 requests per 60s per IP (the Hobby plan allows one rate-limit rule).
