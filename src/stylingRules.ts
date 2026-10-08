@@ -145,7 +145,7 @@ export const STYLE_RULES: Record<string, StylingRule> = {
   "streetwear": {
     rules: "Oversized and urban: hoodies, graphic tees, cargo pants and baggy jeans, bomber and varsity jackets, statement sneakers, crossbody bags and caps.",
     prefer: ["oversized","hoodie","graphic tee","cargo","baggy","bomber","varsity","sneakers","high-top","chunky","crossbody","cap","track","puffer","parachute","skate","sweatshirt"],
-    avoid: ["pencil skirt","pumps","kitten heels","pearl","tweed","silk blouse","sheath","ruffle","lace","peter pan","twinset","ballet flats","mary jane"],
+    avoid: ["pencil skirt","pumps","kitten heels","pearl","tweed","silk blouse","sheath","ruffle","lace","peter pan","twinset","ballet flats","mary jane","polo"],
   },
   "minimalist": {
     rules: "Clean lines and quality basics in a tonal neutral palette: slip dresses, fine knits, straight or wide trousers, simple leather shoes and bags. No prints, logos or embellishment.",
