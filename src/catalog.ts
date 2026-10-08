@@ -1,11 +1,12 @@
 import { dislikePatterns, violatesDislikes } from "./dislikes";
+import type { ModelSize } from "./types";
 
 /** Pollinations model id (see https://gen.pollinations.ai/image/models). */
 const IMAGE_MODEL = "zimage";
 
 /* Tuned by rendering one outfit at each size: the word "mid-size" alone pushes the model
  * toward plus-size, and dropping it renders slim, so midsize names a size and body instead. */
-const BODY_TERMS: Record<"thin" | "midsize" | "plus", string> = {
+const BODY_TERMS: Record<ModelSize, string> = {
   thin: "slim petite size 4",
   midsize: "size 10, average build, slightly fuller hips, soft waist",
   plus: "plus-size voluptuous size 24, round full figure, wide hips, fuller arms",
@@ -34,7 +35,7 @@ export function outfitImageUrl(outfit: {
   items: { slot: string; label: string; query: string; color: { name: string }; ownColor: boolean; fabric: string | null; cut: string[] }[];
   id: string;
   occasion: string;
-  bodySize: "thin" | "midsize" | "plus";
+  modelSize: ModelSize;
   /** words the user never wants to see; kept out of the backdrop and style words too */
   dislikes?: string[];
 }): string {
@@ -77,7 +78,7 @@ export function outfitImageUrl(outfit: {
   const casual = ["everyday", "weekend"].includes(outfit.occasion);
 
   const prompt =
-    `Full-length fashion lookbook photo of a ${BODY_TERMS[outfit.bodySize]} woman standing facing the camera, ` +
+    `Full-length fashion lookbook photo of a ${BODY_TERMS[outfit.modelSize]} woman standing facing the camera, ` +
     `entire body in frame from head to feet, wearing a ${scene}: ${garments}. ` +
     (hasSleevedLayer ? "The outer layer's sleeves fully cover the sleeves underneath. " : "") +
     (vibe ? `Overall style: ${vibe}. ` : "") +

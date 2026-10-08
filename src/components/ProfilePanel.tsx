@@ -124,15 +124,9 @@ const MATRIX_AXES = [
   ['Shape', ['straight', 'medium', 'round']],
 ] as const;
 
-const BODY_SIZES = [
-  ['thin', 'Thin'],
-  ['midsize', 'Midsize'],
-  ['plus', 'Plus size'],
-] as const;
-
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-type SectionKey = 'colorSeason' | 'kibbe' | 'essences' | 'bodyMatrix' | 'bodySize' | 'styles' | 'preferences';
+type SectionKey = 'colorSeason' | 'kibbe' | 'essences' | 'bodyMatrix' | 'styles' | 'preferences';
 
 export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
   // Collapsed by default: each header already shows its current value
@@ -218,21 +212,6 @@ export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange
         {matrix && <p className="matrix-note">{matrix.note}</p>}
       </CollapsibleSection>
       )}
-
-      <CollapsibleSection
-        title="Body size"
-        status={BODY_SIZES.find(([id]) => id === profile.bodySize)?.[1] ?? 'Midsize'}
-        {...section('bodySize')}
-      >
-        <p className="hint">The body size of the model in generated images.</p>
-        <div className="chip-group">
-          {BODY_SIZES.map(([id, label]) => (
-            <Chip key={id} active={profile.bodySize === id} onClick={() => onChange({ ...profile, bodySize: id })}>
-              {label}
-            </Chip>
-          ))}
-        </div>
-      </CollapsibleSection>
 
       <CollapsibleSection title="Style" status={summary(labelsFor(STYLES, profile.styles))} {...section('styles')}>
         <p className="hint">

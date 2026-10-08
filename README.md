@@ -4,7 +4,8 @@ A React + Vite app that generates one outfit at a time from your personal style 
 
 ## What it does
 
-- **Style profile** (all optional, saved in `localStorage`): color season (12 seasons), Kibbe type (13 IDs), Kitchener style essence (7), body size for the model, style aesthetics, and likes/dislikes.
+- **Style profile** (all optional, saved in `localStorage`): color season (12 seasons), Kibbe type (13 IDs), Kitchener style essence (7), style aesthetics, and likes/dislikes.
+- **Model size**: Thin (default), Midsize or Plus size, picked next to the occasion. It only changes the model in the photo, not the outfit.
 - **Body Matrix (hidden for now)**: Ellie-Jean's width × length × shape system is built but switched off. `BODY_MATRIX_ENABLED` in `src/styleData.ts` turns it back on; a saved Body Matrix choice is kept meanwhile.
 - **Style aesthetics**: Old money, Dark academia, Cottagecore, Coastal, Y2K, Streetwear, Minimalist, Grunge, Boho, Preppy, Athleisure, Feminine. With several picked, each Generate focuses on the next one in turn.
 - **Outfit generation** (`src/engine.ts`): picks a curated outfit recipe tagged with the focused aesthetic, then the garments, ranked against researched rules for your Kibbe type and essence. Body Matrix sets necklines, hems, layer lengths and shoe/bag shapes; Kibbe sets fabric; the color season sets the palette, with colors scored so they pair well (no near-miss hues, no muddy same-lightness pairs, shoes and bag matched). Recent pieces are rotated out so consecutive looks differ. Dislikes exclude garments; a liked piece replaces the matching garment. No double denim.

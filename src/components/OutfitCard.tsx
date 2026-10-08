@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Outfit } from '../types';
+import type { ModelSize, Outfit } from '../types';
 import { OCCASIONS } from '../styleData';
 import { lensUrl, outfitImagePublicUrl, outfitImageUrl } from '../catalog';
 
@@ -20,9 +20,9 @@ function describe(item: Outfit['items'][number]): string {
     .join(' ');
 }
 
-export function OutfitCard({ outfit, bodySize }: { outfit: Outfit; bodySize: 'thin' | 'midsize' | 'plus' }) {
+export function OutfitCard({ outfit, modelSize }: { outfit: Outfit; modelSize: ModelSize }) {
   const rules = outfit.notes;
-  const imgUrl = outfitImageUrl({ ...outfit, bodySize });
+  const imgUrl = outfitImageUrl({ ...outfit, modelSize });
   const [status, setStatus] = useState<ImageStatus>('loading');
   const [attempt, setAttempt] = useState(0);
   const [lastUrl, setLastUrl] = useState(imgUrl);

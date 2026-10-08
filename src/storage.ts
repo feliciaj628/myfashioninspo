@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE, type Profile } from './types';
+import { EMPTY_PROFILE, MODEL_SIZES, type Profile } from './types';
 import { LEGACY_STYLE_IDS, OCCASIONS, STYLES } from './styleData';
 
 const PROFILE_KEY = 'sg-profile';
@@ -25,9 +25,11 @@ export function loadProfile(): Profile {
   if (!('essences' in loaded)) {
     (loaded as Profile).essences = [];
   }
-  // Migration: if old profile is missing bodySize (added), default to midsize
-  if (!('bodySize' in loaded)) {
-    (loaded as Profile).bodySize = 'midsize';
+  // Migration: Body size became Model size, defaulting to Thin. The old field's saved value was
+  // almost always the old Midsize default, so everyone starts on the new default instead.
+  delete (loaded as Partial<Record<'bodySize', unknown>>).bodySize;
+  if (!MODEL_SIZES.some(([id]) => id === (loaded as Profile).modelSize)) {
+    (loaded as Profile).modelSize = 'thin';
   }
   // Migration: if old profile is missing styles (added), default to empty array
   if (!('styles' in loaded)) {

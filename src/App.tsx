@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Profile } from './types';
+import { MODEL_SIZES, type Profile } from './types';
 import { EMPTY_HISTORY, generateOutfits, remember, type GeneratedOutfits, type History } from './engine';
 import { OCCASIONS } from './styleData';
 import { loadProfile, saveProfile } from './storage';
@@ -36,19 +36,41 @@ export default function App() {
 
         <main>
           <div className="toolbar">
-            <div className="occasion-picker" role="radiogroup" aria-label="Occasion">
-              {OCCASIONS.map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={profile.occasion === o.id}
-                  className={`chip ${profile.occasion === o.id ? 'active' : ''}`}
-                  onClick={() => handleProfileChange({ ...profile, occasion: o.id })}
-                >
-                  {o.label}
-                </button>
-              ))}
+            <div className="toolbar-pickers">
+              <div className="occasion-picker" role="radiogroup" aria-label="Occasion">
+                {OCCASIONS.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={profile.occasion === o.id}
+                    className={`chip ${profile.occasion === o.id ? 'active' : ''}`}
+                    onClick={() => handleProfileChange({ ...profile, occasion: o.id })}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              {/* Only changes the photo, so it sits with the generate controls, not the style profile */}
+              <div className="model-picker" role="radiogroup" aria-labelledby="model-size-label">
+                <span id="model-size-label" className="picker-label">
+                  Model size
+                </span>
+                <div className="segmented">
+                  {MODEL_SIZES.map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={profile.modelSize === id}
+                      className={profile.modelSize === id ? 'active' : ''}
+                      onClick={() => handleProfileChange({ ...profile, modelSize: id })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
             <button type="button" className="primary" onClick={handleGenerate}>
               {outfits ? 'Generate another' : 'Generate outfit'}
@@ -67,7 +89,7 @@ export default function App() {
           )}
 
           {outfits?.outfits.map((o) => (
-            <OutfitCard key={o.id} outfit={o} bodySize={profile.bodySize} />
+            <OutfitCard key={o.id} outfit={o} modelSize={profile.modelSize} />
           ))}
         </main>
       </div>

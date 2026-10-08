@@ -15,13 +15,22 @@ export interface StyleOption {
   /** garment-name words this option steers away from — a demotion, not a hard ban */
   avoidGarments?: RegExp;
 }
+export type ModelSize = 'thin' | 'midsize' | 'plus';
+
+export const MODEL_SIZES: readonly (readonly [ModelSize, string])[] = [
+  ['thin', 'Thin'],
+  ['midsize', 'Midsize'],
+  ['plus', 'Plus size'],
+];
+
 export interface Profile {
   seasons: string[];
   kibbe: string[];
   essences: string[];
   /** Body Matrix type ID (e.g. 'narrow-short-round'); '' = not used in generation */
   bodyMatrix: string;
-  bodySize: 'thin' | 'midsize' | 'plus';
+  /** Body size of the model in the generated photo; doesn't change the outfit itself */
+  modelSize: ModelSize;
   styles: string[]; // General style preferences (e.g., sporty, edgy, classic)
   occasion: string;
   likes: string[];
@@ -74,7 +83,7 @@ export const EMPTY_PROFILE: Profile = {
   kibbe: [],
   essences: [],
   bodyMatrix: '',
-  bodySize: 'midsize',
+  modelSize: 'thin',
   styles: [],
   occasion: 'everyday',
   likes: [],
