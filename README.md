@@ -11,6 +11,7 @@ A React + Vite app that generates one outfit at a time from your personal style 
 - **Outfit generation** (`src/engine.ts`): picks a curated outfit recipe tagged with the focused aesthetic, then the garments, ranked against researched rules for your Kibbe type and essence. Body Matrix sets necklines, hems, layer lengths and shoe/bag shapes; Kibbe sets fabric; the color season sets the palette, with colors scored so they pair well (no near-miss hues, no muddy same-lightness pairs, shoes and bag matched). Recent pieces are rotated out so consecutive looks differ. Dislikes exclude garments; a liked piece replaces the matching garment. No double denim.
 - **AI photo** (`src/catalog.ts`): a full-length lookbook image via Pollinations, with a Google Lens "find similar" link.
 - **Styling rules**: each look lists the rules that shaped it.
+- **Report a problem**: a link under each image opens a short form (what looks wrong + optional details). Each report becomes a GitHub issue labeled `image-report`, with the pieces, the full image prompt, the seed and a link that re-renders the same picture.
 
 ## Run
 
@@ -39,6 +40,8 @@ Images are generated on demand, one per click, so a look only costs credits when
 | `src/catalog.ts` | AI image prompt + URL |
 | `vite.config.ts` | `/gen-img` proxy to Pollinations (dev and `npm run preview`) |
 | `api/gen-img.ts` + `vercel.json` | the same proxy in production, as a Vercel function |
+| `src/imageReport.ts` | report problem types, validation and the GitHub issue text |
+| `api/report-image.ts` | `POST /api/report-image`: files a report as a GitHub issue (also served by the dev server) |
 
 ## Deploy (Vercel)
 
@@ -51,3 +54,11 @@ Images are generated on demand, one per click, so a look only costs credits when
 - `api/gen-img.ts` only forwards image generation, with the model and size fixed server-side (keep them in sync with `src/catalog.ts`) and prompts capped at 2,000 characters. Successful renders are cached at the edge, so repeat views are free.
 - Set a **Pollen budget** on the key at enter.pollinations.ai: when it runs out, images stop instead of draining your balance.
 - Vercel → project → Firewall → New Rule: if Request Path starts with `/gen-img`, **Rate Limit** 10 requests per 60s per IP (the Hobby plan allows one rate-limit rule).
+
+**Image reports** (the "Report a problem" link):
+
+1. GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate new token. Repository access: **Only select repositories** → this repo. Permissions → Repository → **Issues: Read and write**. Nothing else.
+2. Vercel → Settings → Environment Variables (Production): `GITHUB_TOKEN` = the token, `GITHUB_REPO` = `owner/repo` (e.g. `feliciaj628/myfashioninspo`). Redeploy.
+3. Optional, for local testing: add the same two lines to `.env`. Reports from localhost create real issues too.
+
+Without the token the link still shows, and sending answers "Reporting is not set up on this site yet." Reports only accept the site's own image links and a fixed list of problem types, so the endpoint can't post arbitrary links. The token can only touch issues in this one repo, so a leak can't affect code or other repos; revoke it on GitHub if spam reports ever appear.

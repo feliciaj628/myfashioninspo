@@ -629,10 +629,130 @@ a:focus-visible {
   font-size: 0.78rem;
   color: var(--muted);
   margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
 }
 
 .image-frame figcaption a {
   color: var(--accent);
+}
+
+/* Text-style button (Report a problem, Cancel, Close) */
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  border-radius: 4px;
+  font-size: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link-button:hover {
+  color: var(--accent-hover);
+}
+
+.link-button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.report-form {
+  flex-basis: 100%;
+  margin-top: 0.5rem;
+  padding: 0.85rem 1rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.report-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.report-form legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 0.4rem;
+}
+
+.report-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.report-option input {
+  accent-color: var(--accent);
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+}
+
+.report-note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+
+.report-note textarea {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  resize: vertical;
+}
+
+.report-note textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus);
+}
+
+.report-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.report-actions .primary {
+  font-size: 0.85rem;
+  padding: 0.45rem 1.1rem;
+}
+
+.report-actions .primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.report-error {
+  color: var(--danger);
+  margin-top: 0.5rem;
+}
+
+.report-done {
+  color: var(--text);
+}
+
+.report-option input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
 }
 
 .pieces h3 {

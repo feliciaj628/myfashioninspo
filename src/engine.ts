@@ -532,12 +532,16 @@ export function generateOutfits(
       if (!liked) {
         const chosen = items.map((i) => ({ slot: i.slot, text: [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ') }));
         let cohesive = pool.filter((g) => fitsTheLook(piece.slot, g, chosen));
-        // Look ahead: a top shouldn't leave the bottom (or a dress its layer) with nothing that
-        // fits, e.g. a lace camisole when every skirt option is leather
+        // Look ahead: a piece shouldn't leave a later top/bottom/dress with nothing that fits,
+        // e.g. a lace camisole when every skirt option is leather, or a denim jacket when the
+        // only non-denim bottom left clashes with the top (band tee + satin slip skirt)
         const later = formula.pieces.slice(formula.pieces.indexOf(piece) + 1).filter((p) => /^(Top|Bottom|Main piece)$/.test(p.slot));
         if (later.length) {
+          const hasDenim = (g: string) => DENIM_LOOK.test(g) || items.some((i) => DENIM_LOOK.test(i.label));
           const leavesRoom = cohesive.filter((g) =>
-            later.every((p) => p.options.filter(garmentOk).some((o) => fitsTheLook(p.slot, o, [...chosen, { slot: piece.slot, text: g }]))),
+            later.every((p) =>
+              p.options.filter(garmentOk).some((o) => !(DENIM_LOOK.test(o) && hasDenim(g)) && fitsTheLook(p.slot, o, [...chosen, { slot: piece.slot, text: g }])),
+            ),
           );
           if (leavesRoom.length) cohesive = leavesRoom;
         }
@@ -692,6 +696,15 @@ export function generateOutfits(
       } else if (top) {
         items.splice(beltIdx, 1);
       }
+    }
+
+    // A printed tee over a satin slip skirt is a classic high-low pairing, but only tucked in:
+    // left hanging, the tee covers the waist and the skirt's drape, and the look reads sloppy
+    const slipSkirt = items.find((i) => i.slot === 'Bottom' && /\bslip skirt\b/i.test(i.label));
+    const printedTee = items.find((i) => i.slot === 'Top' && /\b(band|graphic) tee\b/i.test(i.label));
+    if (slipSkirt && printedTee) {
+      const length = /^(cropped|tucked-in|half-tucked|hip-length|untucked hip-length|longline|waist-length)$/i;
+      printedTee.cut = [...printedTee.cut.filter((c) => !length.test(c)), 'tucked-in'];
     }
 
     // Palette swatches = the planned colors actually worn, in outfit order

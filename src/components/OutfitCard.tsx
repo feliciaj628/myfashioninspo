@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { ModelSize, Outfit } from '../types';
-import { OCCASIONS } from '../styleData';
+import { MODEL_SIZES, type ModelSize, type Outfit } from '../types';
+import { OCCASIONS, STYLES } from '../styleData';
 import { lensUrl, outfitImagePublicUrl, outfitImageUrl } from '../catalog';
+import { ReportImage } from './ReportImage';
 
 /** Flux/z-image renders can take 30s+; give up after this long. */
 const IMAGE_TIMEOUT_MS = 60000;
@@ -89,10 +90,24 @@ export function OutfitCard({ outfit, modelSize }: { outfit: Outfit; modelSize: M
           )}
           {status === 'loaded' && (
             <figcaption>
-              AI-generated ·{' '}
-              <a href={lensUrl(outfitImagePublicUrl(imgUrl))} target="_blank" rel="noreferrer">
-                Find similar on Google Lens
-              </a>
+              <span>
+                AI-generated ·{' '}
+                <a href={lensUrl(outfitImagePublicUrl(imgUrl))} target="_blank" rel="noreferrer">
+                  Find similar on Google Lens
+                </a>
+              </span>
+              {/* Keyed by image, so a new look or model size starts with a fresh, closed form */}
+              <ReportImage
+                key={imgUrl}
+                report={{
+                  outfitName: outfit.name,
+                  occasion: occasion ?? outfit.occasion,
+                  aesthetic: STYLES.find((s) => s.id === outfit.style)?.label ?? null,
+                  modelSize: MODEL_SIZES.find(([id]) => id === modelSize)?.[1] ?? modelSize,
+                  pieces: outfit.items.map((i) => `${i.slot}: ${i.ownColor ? '' : `${i.color.name} `}${describe(i)}`),
+                  imagePath: imgUrl,
+                }}
+              />
             </figcaption>
           )}
         </figure>
