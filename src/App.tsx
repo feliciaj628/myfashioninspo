@@ -28,7 +28,7 @@ export default function App() {
     <div className="app">
       <header className="top">
         <h1>My Fashion Inspo</h1>
-        <p className="tagline">Outfit ideas shaped by your color season, Kibbe type and style essence.</p>
+        <p className="tagline">Outfit ideas shaped by your color season, Kibbe type and Kitchener essence.</p>
       </header>
 
       <div className="layout">

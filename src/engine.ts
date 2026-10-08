@@ -628,7 +628,7 @@ export function generateOutfits(
               : plan[role];
 
       const influences: string[] = [];
-      if (style) influences.push(`Style: ${style.label}`);
+      if (style) influences.push(`Aesthetic: ${style.label}`);
       if (kibbe.length) influences.push(`Kibbe: ${kibbe.map((k) => k.label).join(', ')}`);
       if (essences.length) influences.push(`Essence: ${essences.map((e) => e.label).join(', ')}`);
       // Concrete Body Matrix details for this garment; liked garments keep the user's wording
@@ -703,7 +703,7 @@ export function generateOutfits(
       // Named by its anchor pieces ("Silk blouse & midi skirt") so consecutive looks read as different
       name: lookName(items),
       description: [
-        style ? `Style: ${style.label}` : null,
+        style ? `Aesthetic: ${style.label}` : null,
         kibbe.length ? `Kibbe: ${kibbe.map((k) => k.label).join(' + ')}` : null,
         essences.length ? `Essence: ${essences.map((e) => e.label).join(' + ')}` : null,
         bodyMatrix ? `Body Matrix: ${bodyMatrix.label}` : null,

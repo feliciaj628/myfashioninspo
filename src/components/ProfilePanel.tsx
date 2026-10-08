@@ -144,11 +144,11 @@ export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange
     <aside className="profile-panel" aria-label="Your style profile">
       <div className="panel-head">
         <h2>Your style profile</h2>
-        <p>Everything here is optional and saved on this device.</p>
+        <p>All optional. Each section you fill in makes the outfits more yours. Saved on this device.</p>
       </div>
 
       <CollapsibleSection title="Color season" status={summary(labelsFor(SEASONS, profile.seasons))} {...section('colorSeason')}>
-        <p className="hint">Colors that flatter your skin, hair and eyes. Skipped: classic neutrals with a muted accent.</p>
+        <p className="hint">Your best colors, based on your skin, hair and eyes. Sets the outfit's color palette. Pick one.</p>
         <div className="chip-group">
           <SkipChip active={!profile.seasons.length} onClick={() => onChange({ ...profile, seasons: [] })} />
           {SEASONS.map((s) => (
@@ -164,7 +164,7 @@ export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange
       </CollapsibleSection>
 
       <CollapsibleSection title="Kibbe type" status={summary(labelsFor(KIBBE, profile.kibbe))} {...section('kibbe')}>
-        <p className="hint">Guides silhouette, fabric weight and detail. You can pick more than one.</p>
+        <p className="hint">Your body type in David Kibbe's system. Shapes the cut, fabric and fit of each piece.</p>
         <div className="chip-group">
           <SkipChip active={!profile.kibbe.length} onClick={() => onChange({ ...profile, kibbe: [] })} />
           {KIBBE.map((k) => (
@@ -175,8 +175,8 @@ export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange
         </div>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Style essence" status={summary(labelsFor(ESSENCES, profile.essences))} {...section('essences')}>
-        <p className="hint">Kitchener essence: the overall mood of your look. You can pick more than one.</p>
+      <CollapsibleSection title="Kitchener essence" status={summary(labelsFor(ESSENCES, profile.essences))} {...section('essences')}>
+        <p className="hint">The overall vibe of your face and presence, in John Kitchener's system. Guides details and mood.</p>
         <div className="chip-group">
           <SkipChip active={!profile.essences.length} onClick={() => onChange({ ...profile, essences: [] })} />
           {ESSENCES.map((e) => (
@@ -193,7 +193,7 @@ export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange
 
       {BODY_MATRIX_ENABLED && (
       <CollapsibleSection title="Body Matrix" status={matrix?.label ?? NOT_USED} {...section('bodyMatrix')}>
-        <p className="hint">Ellie-Jean's frame width, length and shape. Sets necklines, hems and proportions.</p>
+        <p className="hint">Your frame's width, length and shape, in Ellie-Jean's system. Sets necklines, hems and proportions.</p>
         <div className="chip-group">
           <SkipChip active={!profile.bodyMatrix} onClick={() => onChange({ ...profile, bodyMatrix: '' })} />
         </div>
@@ -213,11 +213,8 @@ export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange
       </CollapsibleSection>
       )}
 
-      <CollapsibleSection title="Style" status={summary(labelsFor(STYLES, profile.styles))} {...section('styles')}>
-        <p className="hint">
-          Pick the aesthetics you like. With more than one, each new look focuses on the next one in turn. Skipped: a mix
-          of everything.
-        </p>
+      <CollapsibleSection title="Aesthetic" status={summary(labelsFor(STYLES, profile.styles))} {...section('styles')}>
+        <p className="hint">The kinds of outfits you like to wear. Pick several and each new look rotates to the next one.</p>
         <div className="aesthetic-grid">
           {STYLES.map((s) => {
             const active = profile.styles.includes(s.id);
@@ -247,7 +244,7 @@ export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange
         status={profile.likes.length || profile.dislikes.length ? `${profile.likes.length} liked · ${profile.dislikes.length} excluded` : NOT_USED}
         {...section('preferences')}
       >
-        <p className="hint">Press Enter to add.</p>
+        <p className="hint">Type a word and press Enter. Pieces you love get worked into your looks; anything under Never show is left out.</p>
         <TagInput
           id="likes"
           tone="like"
