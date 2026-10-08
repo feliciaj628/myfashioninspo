@@ -54,6 +54,8 @@ export function outfitImageUrl(outfit: {
     // The palette color and "satin" come before the label, so this only adds the shape and shine
     [/\bslip skirt\b/i, "bias-cut slip skirt with a glossy liquid sheen, like lingerie"],
     [/\bslip dress\b/i, "slip dress with thin spaghetti straps and a glossy liquid sheen, like lingerie"],
+    // "Belt bag" renders as a plain belt; the word "belt" is dropped entirely
+    [/\bbelt bag\b/i, "small zip-top pouch bag worn crossbody on a strap across the chest"],
   ];
   // "bias-cut satin slip skirt" would otherwise become "bias-cut satin bias-cut slip skirt"
   const spell = (label: string) => SPELLED_OUT.reduce((s, [re, text]) => s.replace(re, text), label).replace(/\bbias-cut (.*\bbias-cut\b)/i, "$1");
@@ -72,7 +74,9 @@ export function outfitImageUrl(outfit: {
   const vibe = [
     ...new Set(
       outfit.items.flatMap((i) => {
-        const own = new Set([...describe(i).split(" "), "women"]);
+        // The original name counts as already said too, or a spelled-out piece leaks its own
+        // shorthand back in as a style word ("tee", or "belt" from a belt bag)
+        const own = new Set([...describe(i).split(" "), ...i.label.split(" "), "women"]);
         return i.query.split(" ").filter((w) => w && !own.has(w) && allowed(w));
       }),
     ),
