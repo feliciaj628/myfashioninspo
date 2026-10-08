@@ -497,6 +497,12 @@ a:focus-visible {
   background: var(--surface-2);
 }
 
+/* The photo loads hidden behind the placeholder; `display: block` above would otherwise
+ * override the hidden attribute and leave an empty photo-sized gap under the placeholder */
+.image-frame img[hidden] {
+  display: none;
+}
+
 .image-placeholder {
   aspect-ratio: 2 / 3;
   border-radius: 10px;
