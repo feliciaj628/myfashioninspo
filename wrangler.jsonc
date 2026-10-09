@@ -15,7 +15,6 @@
   "vars": {
     "ENVIRONMENT": "production",
     "EMAIL_FROM": "My Fashion Inspo <login@myfashioninspo.com>",
-    "UNLIMITED_IMAGE_EMAILS": "feliciaj628@gmail.com",
   },
   "observability": { "enabled": true },
 }
