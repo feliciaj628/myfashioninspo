@@ -1,5 +1,5 @@
-import type { StyleOption, Swatch } from './types';
-import { AVOID_EXTRA, ESSENCE_PREFER, ESSENCE_RULES, KIBBE_PREFER, KIBBE_RULES, OCCASION_PREFER, OCCASION_RULES, STYLE_RULES } from './stylingRules';
+import type { StyleOption, Swatch } from './types.js';
+import { AVOID_EXTRA, ESSENCE_PREFER, ESSENCE_RULES, KIBBE_PREFER, KIBBE_RULES, OCCASION_PREFER, OCCASION_RULES, STYLE_RULES } from './stylingRules.js';
 
 /** Build a case-insensitive word-phrase regex: "pencil skirt" → matches "a pencil skirt". */
 const wordsRx = (words: string[] | undefined): RegExp | undefined => {

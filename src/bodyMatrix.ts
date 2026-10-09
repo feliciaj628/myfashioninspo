@@ -1,4 +1,4 @@
-import type { BodyMatrixType } from './styleData';
+import type { BodyMatrixType } from './styleData.js';
 
 /* Body Matrix (Ellie-Jean) turns into concrete garment details:
  *   width  → necklines, sleeve volume, leg/skirt width
@@ -12,7 +12,7 @@ function kindOf(slot: string, garment: string): Kind {
   const g = garment.toLowerCase();
   if (slot === 'Shoes') return 'shoes';
   if (slot === 'Bag') return 'bag';
-  if (slot === 'Accessory') return 'other';
+  if (slot === 'Accessory' || slot === 'Legwear') return 'other';
   if (/dress|gown|jumpsuit/.test(g)) return 'dress';
   if (/skirt/.test(g)) return 'skirt';
   if (/jeans|trouser|pant|culotte|legging|jogger|chino|shorts/.test(g)) return 'bottom';
@@ -83,7 +83,7 @@ export function retuneLength(
 ): string {
   let g = garment;
   // Hem words only describe clothing ("mini backpack" and "baguette bag" are not hems)
-  const hem = /^(Shoes|Bag|Accessory)$/.test(slot) ? null : g.match(HEM_WORD);
+  const hem = /^(Shoes|Bag|Accessory|Legwear)$/.test(slot) ? null : g.match(HEM_WORD);
   // Formal floor-length gowns stay floor-length; length tuning is for day hems
   const hems = HEM_FOR_LENGTH[bm.length].filter(allowed);
   if (hem && hems.length && !/floor-length|gown/i.test(g) && !hems.includes(hem[1].toLowerCase())) {

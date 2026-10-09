@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mfi",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-10-08",
+  // Static site: the built React app. Every non-/api/ path is served from it, falling back to
+  // index.html; /api/* always reaches the Worker first.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+    "binding": "ASSETS",
+  },
+  // Non-secret settings. Secrets (keys, tokens) are set with `wrangler secret put NAME` or in the
+  // dashboard, and locally in .dev.vars; see README → Deploy.
+  "vars": {
+    "ENVIRONMENT": "production",
+    "EMAIL_FROM": "My Fashion Inspo <login@myfashioninspo.com>",
+    "UNLIMITED_IMAGE_EMAILS": "feliciaj628@gmail.com",
+  },
+  "observability": { "enabled": true },
+}

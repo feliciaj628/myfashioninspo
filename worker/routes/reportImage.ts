@@ -2,12 +2,15 @@
 // The token stays on the server. Needs GITHUB_TOKEN (fine-grained, Issues: read & write on the
 // repo) and GITHUB_REPO ("owner/name").
 
-import { issueFor, parseReport } from '../src/imageReport.js';
+import { issueFor, parseReport } from '../../src/imageReport.js';
+import { setting, type Env } from '../env.js';
+import { signedImagePath } from '../imageLink.js';
 
-export async function POST(request: Request): Promise<Response> {
-  const token = process.env.GITHUB_TOKEN?.trim();
-  const repo = process.env.GITHUB_REPO?.trim();
+export async function postReportImage(request: Request, env: Env): Promise<Response> {
+  const token = setting(env, 'GITHUB_TOKEN');
+  const repo = setting(env, 'GITHUB_REPO');
   if (!token || !repo) return Response.json({ error: 'Reporting is not set up on this site yet.' }, { status: 503 });
+  const imageSecret = setting(env, 'IMAGE_LINK_SECRET');
 
   let body: unknown;
   try {
@@ -26,10 +29,12 @@ export async function POST(request: Request): Promise<Response> {
       'x-github-api-version': '2022-11-28',
       'user-agent': 'myfashioninspo-report',
     },
-    body: JSON.stringify(issueFor(report, new URL(request.url).origin)),
+    // The report's outfit already passed the same validation as images, so it can be signed into a
+    // link that re-renders the reported picture (from the cache when it's there)
+    body: JSON.stringify(issueFor(report, imageSecret ? `${new URL(request.url).origin}${signedImagePath(report.image, imageSecret)}` : null)),
   });
   if (!gh.ok) {
-    // Detail goes to the function logs; the visitor gets a plain message
+    // Detail goes to the logs; the visitor gets a plain message
     console.error('GitHub issue create failed', gh.status, await gh.text());
     return Response.json({ error: "Couldn't save the report. Please try again later." }, { status: 502 });
   }

@@ -27,6 +27,9 @@ dist-ssr
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 
-# Vercel CLI project link
-.vercel
+# Wrangler local state (dev database, cache)
+.wrangler

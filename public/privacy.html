@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Mulish:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <title>Privacy | My Fashion Inspo</title>
+    <style>
+      body { font-family: 'Mulish', -apple-system, sans-serif; color: #1b2430; background: #f4f7fa; margin: 0; padding: 2rem 1.5rem 4rem; line-height: 1.65; }
+      main { max-width: 46rem; margin: 0 auto; background: #fff; border-radius: 12px; padding: 2.5rem 2.75rem; }
+      h1 { font-family: 'Marcellus', Georgia, serif; font-weight: 400; margin: 0 0 0.25rem; }
+      .date { color: #5d6b7a; font-size: 0.9rem; margin-bottom: 2rem; }
+      h2 { font-family: 'Marcellus', Georgia, serif; font-weight: 400; font-size: 1.15rem; margin: 1.75rem 0 0.4rem; }
+      p, li { font-size: 0.95rem; }
+      a { color: #3f6f99; }
+      ul { padding-left: 1.3rem; }
+      table { border-collapse: collapse; font-size: 0.88rem; }
+      td, th { border: 1px solid #dce4ec; padding: 0.4rem 0.7rem; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy Policy</h1>
+      <p class="date">Last updated October 2026</p>
+
+      <h2>What we collect and why</h2>
+      <ul>
+        <li><strong>Style profile</strong> — your color season, Kibbe type, essence, body shape and
+        occasion. Stored <em>only in your browser</em> (localStorage). It's never sent to our servers
+        except as the outfit description that asks the image generator for a picture.</li>
+        <li><strong>Email address</strong> — only if you sign in or buy images. Used to send your
+        sign-in code, keep your account, and attach bought images to it.</li>
+        <li><strong>Connection address (IP)</strong> — a keyed hash of it, used to enforce the free
+        daily image limit and to rate-limit sign-in code requests. We store the hash, not the raw
+        address, and only for 24 hours.</li>
+        <li><strong>Session cookie</strong> — a random token in an HttpOnly cookie so you stay signed
+        in. Not readable by the page's own scripts.</li>
+        <li><strong>Sign-in codes</strong> — only a hash of each 6-digit code, kept 10 minutes.</li>
+      </ul>
+
+      <h2>What we don't do</h2>
+      <ul>
+        <li>No tracking, analytics, or advertising cookies.</li>
+        <li>No sale or sharing of your email or activity with third parties for marketing.</li>
+        <li>No storage of your card details — payments are handled entirely by Stripe.</li>
+      </ul>
+
+      <h2>Services we use</h2>
+      <table>
+        <tr><th>Service</th><th>Used for</th><th>Data sent</th></tr>
+        <tr><td>Cloudflare</td><td>Hosting &amp; the site's API</td><td>Request data to serve the site</td></tr>
+        <tr><td>Upstash</td><td>Daily limits, accounts, credits</td><td>Hashed IP, hashed codes, user id, counters</td></tr>
+        <tr><td>Resend</td><td>Sign-in code emails</td><td>Your email address and the code</td></tr>
+        <tr><td>Stripe</td><td>Payment for image packs</td><td>Email + order details; card only to Stripe</td></tr>
+        <tr><td>Pollinations</td><td>Generating outfit images</td><td>The outfit description (no identity)</td></tr>
+        <tr><td>GitHub</td><td>"Report a problem" issues</td><td>The reported outfit + note</td></tr>
+      </table>
+
+      <h2>Retention</h2>
+      <p>Sign-in sessions last 60 days. Daily image counters expire after 24 hours. Sign-in codes
+      expire after 10 minutes. Your account (email + bought-image count) is kept while you use the
+      service; email us to delete it.</p>
+
+      <h2>Your choices</h2>
+      <p>Clearing this site's data in your browser removes your style profile. To delete your account
+      or ask a question, contact us by filing a report ("Report a problem" on any outfit card) or via
+      the GitHub repository linked from it.</p>
+
+      <h2>Changes</h2>
+      <p>If we change this policy, the updated date above will change. Significant changes will be
+      noted on the site.</p>
+      <p><a href="/">Back to My Fashion Inspo</a>.</p>
+    </main>
+  </body>
+</html>

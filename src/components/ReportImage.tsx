@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { NOTE_MAX, PROBLEM_KINDS, type ImageReport, type ProblemKind } from '../imageReport';
+import { NOTE_MAX, PROBLEM_KINDS, type ImageReport, type ProblemKind } from '../imageReport.js';
 
 type State = { step: 'closed' | 'open' | 'sending' } | { step: 'sent'; issue: number } | { step: 'failed'; message: string };
 
 /** "Report a problem" link under an outfit image; opens a short form that files the report
- * (prompt, pieces and image link included) via /api/report-image. */
+ * (outfit pieces and the image request included) via /api/report-image. */
 export function ReportImage({ report }: { report: Omit<ImageReport, 'problems' | 'note'> }) {
   const [state, setState] = useState<State>({ step: 'closed' });
   const [problems, setProblems] = useState<ProblemKind[]>([]);

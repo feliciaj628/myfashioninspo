@@ -7,11 +7,11 @@ A React + Vite app that generates one outfit at a time from your personal style 
 - **Style profile** (all optional, saved in `localStorage`): color season (12 seasons), Kibbe type (13 IDs), Kitchener essence (7), aesthetic, and likes/dislikes.
 - **Model size**: Thin (default), Midsize or Plus size, picked next to the occasion. It only changes the model in the photo, not the outfit.
 - **Body Matrix (hidden for now)**: Ellie-Jean's width × length × shape system is built but switched off. `BODY_MATRIX_ENABLED` in `src/styleData.ts` turns it back on; a saved Body Matrix choice is kept meanwhile.
-- **Aesthetic**: Old money, Dark academia, Cottagecore, Coastal, Y2K, Streetwear, Minimalist, Grunge, Boho, Preppy, Athleisure, Feminine. With several picked, each Generate focuses on the next one in turn.
-- **Outfit generation** (`src/engine.ts`): picks a curated outfit recipe tagged with the focused aesthetic, then the garments, ranked against researched rules for your Kibbe type and essence. Body Matrix sets necklines, hems, layer lengths and shoe/bag shapes; Kibbe sets fabric; the color season sets the palette, with colors scored so they pair well (no near-miss hues, no muddy same-lightness pairs, shoes and bag matched). Recent pieces are rotated out so consecutive looks differ. Dislikes exclude garments; a liked piece replaces the matching garment. No double denim.
-- **AI photo** (`src/catalog.ts`): a full-length lookbook image via Pollinations, with a Google Lens "find similar" link.
+- **Aesthetic**: Old money, Dark academia, Cottagecore, Coastal, Y2K, Streetwear, Minimalist, Grunge, Boho, Preppy, Athleisure, Feminine. With several picked, each Generate focuses on the next one in turn. Grunge covers soft/fairy grunge through dark/punk grunge (band and skull tees, mesh, fishnets, babydoll and slip dresses, chokers, studs and chains, platforms and high-tops).
+- **Outfit generation** (`src/engine.ts`): picks a curated outfit recipe tagged with the focused aesthetic, then the garments, ranked against researched rules for your Kibbe type and essence. Body Matrix sets necklines, hems, layer lengths and shoe/bag shapes; Kibbe sets fabric; the color season sets the palette, with colors scored so they pair well (no near-miss hues, no muddy same-lightness pairs, shoes and bag matched). Recent pieces are rotated out so consecutive looks differ. Dislikes exclude garments; a liked piece replaces the matching garment. No double denim. Tights and socks (the Legwear slot) only appear when the legs show: skirts, shorts, dresses, or fishnets under ripped jeans.
+- **AI photo**: a full-length lookbook image via Pollinations. The browser POSTs only the outfit's pieces to `/api/outfit-image`; the server checks them against the catalog and returns a signed image link (`/api/outfit-image?o=…&sig=…`). That link holds the outfit data, never the prompt, and only the server can sign one, so the key can only ever draw this site's outfits. Because it's a plain URL, browsers and Vercel's edge cache each image and Google Lens ("Find similar") can open it.
 - **Styling rules**: each look lists the rules that shaped it.
-- **Report a problem**: a link under each image opens a short form (what looks wrong + optional details). Each report becomes a GitHub issue labeled `image-report`, with the pieces, the full image prompt, the seed and a link that re-renders the same picture.
+- **Report a problem**: a link under each image opens a short form (what looks wrong + optional details). Each report becomes a GitHub issue labeled `image-report`, with the pieces, a link that re-renders the same picture, and the full image prompt and seed (rebuilt on the server).
 
 ## Run
 
@@ -23,42 +23,75 @@ npm run dev   # → http://localhost:5173
 ## AI outfit photos
 
 1. Create a key at [enter.pollinations.ai](https://enter.pollinations.ai)
-2. Copy `.env.example` to `.env` and set `POLLINATIONS_KEY=sk_…`
-3. Restart `npm run dev`. The `/gen-img` proxy adds the key as an `Authorization` header, so it never ships to the client bundle.
+2. Copy `.dev.vars.example` to `.dev.vars` and set `POLLINATIONS_KEY=sk_…` and `IMAGE_LINK_SECRET` (any long random string).
+3. Restart `npm run dev`. The dev server runs the Worker (`worker/index.ts`) in Cloudflare's local runtime, so the key stays server-side and never ships to the browser.
 
-Images are generated on demand, one per click, so a look only costs credits when you ask for it.
+Images are generated on demand, one per click. Each image's signed link is cached for a year by the browser and Cloudflare's edge, so reloading a look or switching model size doesn't pay again. Google Lens only appears on the live site (it can't reach localhost).
 
 ## Architecture
 
 | File | Role |
 |---|---|
-| `src/styleData.ts` | color seasons, Kibbe types (fabric + jeans guidance), essences, Body Matrix, styles, occasions |
-| `src/stylingRules.ts` | researched rules per Kibbe type, essence, style and occasion (prefer/avoid words + readable summary) |
+| `src/styleData.ts` | color seasons, Kibbe types, essences, Body Matrix, styles, occasions |
+| `src/stylingRules.ts` | researched rules per Kibbe type, essence, style and occasion |
 | `src/formulas.ts` | curated outfit recipes per occasion |
 | `src/bodyMatrix.ts` | Body Matrix cut details, clash rules, hem/length retuning |
 | `src/engine.ts` | seeded outfit generation and rule scoring |
-| `src/catalog.ts` | AI image prompt + URL |
-| `vite.config.ts` | `/gen-img` proxy to Pollinations (dev and `npm run preview`) |
-| `api/gen-img.ts` + `vercel.json` | the same proxy in production, as a Vercel function |
-| `src/imageReport.ts` | report problem types, validation and the GitHub issue text |
-| `api/report-image.ts` | `POST /api/report-image`: files a report as a GitHub issue (also served by the dev server) |
+| `src/catalog.ts` | server-side image prompt builder (`buildPrompt`) |
+| `src/outfitImage.ts` | image request shape + validation against the catalog |
+| `src/imageClient.ts` | browser side: POSTs for a signed link, builds the Lens link |
+| `src/account.ts` | browser side of auth/checkout (`/api/me`, `/api/auth/*`, `/api/checkout`) |
+| `src/packs.ts` | the two image packs for sale (ids + prices; server reads prices here) |
+| `worker/index.ts` | the Worker: routes `/api/*`, serves the built site for everything else |
+| `worker/routes/outfitImage.ts` | POST validates & returns a signed link; GET verifies + renders via Pollinations |
+| `worker/imageLink.ts` | signs/verifies image links (HMAC-SHA256, `IMAGE_LINK_SECRET`) |
+| `worker/quota.ts` | daily free limits + paid-credit spending in Upstash Redis |
+| `worker/auth.ts` | email sign-in codes, sessions (HttpOnly cookie), Redis |
+| `worker/email.ts` | sends the sign-in code via Resend |
+| `worker/credits.ts` | paid image credits; `addCreditsOnce` is safe to retry |
+| `worker/routes/billing.ts` | Stripe Checkout session, webhook (signature-verified), post-checkout confirm |
+| `worker/routes/reportImage.ts` | "Report a problem" → GitHub issue |
+| `worker/redis.ts` | Upstash Redis REST client |
+| `worker/env.ts` | reads Worker's secrets/vars (`wrangler secret put`, `.dev.vars`) |
+| `wrangler.jsonc` | Worker name, static-assets binding, route order |
 
-## Deploy (Vercel)
+## Deploy (Cloudflare)
 
-1. `npx vercel` in the project folder: log in, accept the detected Vite settings.
-2. Vercel dashboard → project → Settings → Environment Variables: add `POLLINATIONS_KEY` (Production), then `npx vercel --prod`.
-3. Settings → Domains: add `myfashioninspo.com` and `www.myfashioninspo.com`, and create the DNS records Vercel shows at your domain registrar.
+The site and its API are one Worker. Everything is free until you sell images, and stays cheap after.
 
-**Credit protection** (anyone who finds the site can generate images on your key):
+1. **Install + log in:** `npm install` then `npx wrangler login` (opens a browser to your Cloudflare account — create one free at cloudflare.com if needed).
+2. **Set secrets:** `npx wrangler secret put POLLINATIONS_KEY` (paste the Pollinations key), `npx wrangler secret put IMAGE_LINK_SECRET` (any long random string).
+3. **Deploy:** `npm run deploy`. The site is live at `https://myfashioninspo.workers.dev` (the name in `wrangler.jsonc`). `wrangler.jsonc` serves every non-`/api/` path from `dist/` (the built React app) with single-page-app fallback, and routes `/api/*` to the Worker first.
+4. **DNS (your domain):** Cloudflare dashboard → Workers & Pages → `myfashioninspo` → Settings → Domains & Routes → Add a custom domain → `myfashioninspo.com` (and `www.myfashioninspo.com`). If the domain's DNS is already on Cloudflare it's instant; otherwise add the nameservers Cloudflare gives you at your registrar.
 
-- `api/gen-img.ts` only forwards image generation, with the model and size fixed server-side (keep them in sync with `src/catalog.ts`) and prompts capped at 2,000 characters. Successful renders are cached at the edge, so repeat views are free.
-- Set a **Pollen budget** on the key at enter.pollinations.ai: when it runs out, images stop instead of draining your balance.
-- Vercel → project → Firewall → New Rule: if Request Path starts with `/gen-img`, **Rate Limit** 10 requests per 60s per IP (the Hobby plan allows one rate-limit rule).
+### Daily limits (Upstash Redis)
 
-**Image reports** (the "Report a problem" link):
+Each visitor gets 15 free images/day (site total 200) by default; configurable via `DAILY_IMAGE_LIMIT_PER_VISITOR` / `DAILY_IMAGE_LIMIT_SITE` in `wrangler.jsonc` `vars`.
 
-1. GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate new token. Repository access: **Only select repositories** → this repo. Permissions → Repository → **Issues: Read and write**. Nothing else.
-2. Vercel → Settings → Environment Variables (Production): `GITHUB_TOKEN` = the token, `GITHUB_REPO` = `owner/repo` (e.g. `feliciaj628/myfashioninspo`). Redeploy.
-3. Optional, for local testing: add the same two lines to `.env`. Reports from localhost create real issues too.
+1. Create a free database at [upstash.com](https://upstash.com) → Redis → Create Database (type: Regional, pick a region near you).
+2. Copy its **REST URL** and **REST Token**.
+3. `npx wrangler secret put UPSTASH_REDIS_REST_URL` and `npx wrangler secret put UPSTASH_REDIS_REST_TOKEN`. Redeploy.
 
-Without the token the link still shows, and sending answers "Reporting is not set up on this site yet." Reports only accept the site's own image links and a fixed list of problem types, so the endpoint can't post arbitrary links. The token can only touch issues in this one repo, so a leak can't affect code or other repos; revoke it on GitHub if spam reports ever appear.
+Without these in production, image generation pauses (fail-closed) rather than running unlimited. Locally, leaving them out turns limits off for dev.
+
+**Unlimited testing account:** `npx wrangler secret put UNLIMITED_IMAGE_EMAILS` and enter your sign-in email (comma-separate several). While signed in to that account, images skip the daily allowance, credits and the site cap; the header shows "Unlimited images". Locally, add the same line to `.dev.vars`.
+
+### Accounts (email sign-in)
+
+Sign-in uses a 6-digit code emailed to the visitor (no passwords). It needs Redis (above) plus:
+
+1. Sign up at [resend.com](https://resend.com), add `myfashioninspo.com` as a domain (DNS records Resend shows) or use their `onboarding@resend.dev` sender while testing.
+2. `npx wrangler secret put RESEND_API_KEY` and set `EMAIL_FROM` in `wrangler.jsonc` `vars` (e.g. `"My Fashion Inspo <login@myfashioninspo.com>"`).
+
+Locally without Resend, codes print to the dev-server console instead of emailing.
+
+### Selling image packs (Stripe)
+
+1. [stripe.com](https://stripe.com) → Developers → API keys → copy the **Secret key** (`sk_live_…`; use `sk_test_…` to test). `npx wrangler secret put STRIPE_SECRET_KEY`.
+2. Dashboard → Developers → Webhooks → Add endpoint → `https://myfashioninspo.com/api/stripe-webhook`, event `checkout.session.completed` (plus `checkout.session.async_payment_succeeded`). Copy its **Signing secret** → `npx wrangler secret put STRIPE_WEBHOOK_SECRET`.
+3. Redeploy. The "Buy images" button appears (it's hidden until `payments` is on), signed-in visitors get a Stripe checkout, and paid images land in their account — exactly once, verified by signature, and retried safely on webhook redelivery.
+
+### Image reports
+
+1. GitHub → Settings → Developer settings → Fine-grained tokens → **Only select repositories** → this repo → Repository permissions → **Issues: Read and write**.
+2. `npx wrangler secret put GITHUB_TOKEN` and set `GITHUB_REPO` (`owner/repo`) in `wrangler.jsonc` `vars`. Redeploy.

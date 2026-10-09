@@ -119,6 +119,201 @@ a:focus-visible {
   margin-top: 0.25rem;
 }
 
+.top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+}
+
+/* Images left + sign in / buy, top right */
+.account-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.allowance {
+  color: var(--muted);
+}
+
+.allowance strong {
+  color: var(--text);
+}
+
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.account-email {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+button.small {
+  padding: 0.35rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.notice {
+  margin-top: 1rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 0.92rem;
+}
+
+.notice.success {
+  background: var(--accent-soft);
+}
+
+@media (max-width: 640px) {
+  .account-bar {
+    align-items: flex-start;
+  }
+}
+
+/* Sign-in and buy dialog */
+.account-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  border: 0;
+  border-radius: var(--radius);
+  padding: 1.4rem 1.5rem 1.5rem;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 18px 50px rgba(27, 36, 48, 0.25);
+}
+
+.account-dialog::backdrop {
+  background: rgba(27, 36, 48, 0.45);
+}
+
+.dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.6rem;
+}
+
+.dialog-head h2 {
+  font-size: 1.35rem;
+}
+
+.account-dialog .muted {
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.field input {
+  font: inherit;
+  font-weight: 400;
+  font-size: 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.field input:focus-visible {
+  border-color: var(--accent);
+}
+
+.code-input {
+  letter-spacing: 0.4em;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.3rem !important;
+}
+
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.1rem;
+}
+
+.site-footer {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 1.5rem;
+  font-size: 0.85rem;
+}
+
+.site-footer a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.site-footer a:hover {
+  color: var(--accent);
+}
+
+.dialog-actions .primary:disabled,
+.pack:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.packs {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.pack {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.1rem 1rem;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.8rem 1rem;
+}
+
+.pack:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pack-label {
+  font-weight: 600;
+}
+
+.pack-price {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.pack-note {
+  grid-column: 1;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 .layout {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);

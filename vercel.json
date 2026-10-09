@@ -1,5 +1,0 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/gen-img/image/:prompt", "destination": "/api/gen-img?prompt=:prompt" }],
-  "functions": { "api/gen-img.ts": { "maxDuration": 60 } }
-}

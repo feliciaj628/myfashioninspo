@@ -1,9 +1,9 @@
-import type { ItemSpec, Outfit, Profile, StyleOption, Swatch } from './types';
-import { BUTTON_FRONT, BUTTON_LAYER, clashesWith, matrixDetails, matrixSleeve, retuneLength, VOLUME_SLEEVE } from './bodyMatrix';
-import { dislikePatterns, violatesDislikes } from './dislikes';
-import { fitsTheLook } from './cohesion';
-import { BODY_MATRIX_ENABLED, BODY_MATRIX_TYPES, ESSENCES, KIBBE, OCCASIONS, SEASONS, STYLES, type FabricSet } from './styleData';
-import { FORMULAS, type Formula } from './formulas';
+import type { ItemSpec, Outfit, Profile, StyleOption, Swatch } from './types.js';
+import { BUTTON_FRONT, BUTTON_LAYER, clashesWith, matrixDetails, matrixSleeve, retuneLength, VOLUME_SLEEVE } from './bodyMatrix.js';
+import { dislikePatterns, violatesDislikes } from './dislikes.js';
+import { fitsTheLook } from './cohesion.js';
+import { BODY_MATRIX_ENABLED, BODY_MATRIX_TYPES, ESSENCES, KIBBE, OCCASIONS, SEASONS, STYLES, type FabricSet } from './styleData.js';
+import { FORMULAS, type Formula } from './formulas.js';
 
 export interface GeneratedOutfits {
   outfits: Outfit[];
@@ -48,8 +48,13 @@ const DEFAULT_ACCENTS: Swatch[] = [
   { name: 'Rust', hex: '#b0552e' },
 ];
 const DEFAULT_LEATHER: Swatch = { name: 'Brown', hex: '#6b4a2e' };
+/** Leather colors used when the season's leather color is disliked */
+const LEATHER_FALLBACKS: Swatch[] = [DEFAULT_LEATHER, { name: 'Tan', hex: '#b08a5e' }, { name: 'Cognac', hex: '#9a5a2e' }, { name: 'Black', hex: '#141414' }];
 const GOLD: Swatch = { name: 'Gold', hex: '#c9a54a' };
 const SILVER: Swatch = { name: 'Silver', hex: '#c0c4ca' };
+const TORTOISESHELL: Swatch = { name: 'Tortoiseshell', hex: '#5c3a21' };
+const NATURAL_STRAW: Swatch = { name: 'Natural Straw', hex: '#d8bf8a' };
+const NATURAL: Swatch = { name: 'Natural', hex: '#e6dccb' };
 
 /* Garment kind a "like" phrase names, matched against a piece's options. Order matters:
  * outerwear first so "denim jacket" means a jacket, not jeans. */
@@ -100,7 +105,7 @@ const SELF_SWATCHES: [RegExp, Swatch][] = [
   [/\bcamel\b/i, { name: 'Camel', hex: '#c39a6b' }],
   [/\bsilver\b/i, { name: 'Silver', hex: '#c0c4ca' }],
   [/\bgold\b/i, { name: 'Gold', hex: '#c9a54a' }],
-  [/\b(straw|woven)\b/i, { name: 'Natural Straw', hex: '#d8bf8a' }],
+  [/\b(straw|woven)\b/i, NATURAL_STRAW],
   [/\bflannel\b/i, { name: 'Plaid', hex: '#8e3b32' }],
   [/\bstriped\b/i, { name: 'Stripe', hex: '#3a4a6b' }],
   [/\b(graphic|band)\b/i, { name: 'Print', hex: '#4a4a4a' }],
@@ -112,9 +117,9 @@ function ownSwatch(garment: string, metal: Swatch): Swatch {
   const named = SELF_SWATCHES.find(([re]) => re.test(garment))?.[1];
   if (named) return named;
   if (/\b(metallic|beaded|sequin|chain|earrings?|necklaces?|bracelets?|bangle|rings?|cuff|anklet|hair clips?|watch)\b/i.test(garment)) return metal;
-  if (/\b(sunglasses|shades)\b/i.test(garment)) return { name: 'Tortoiseshell', hex: '#5c3a21' };
-  if (/\bhat\b/i.test(garment)) return { name: 'Natural Straw', hex: '#d8bf8a' };
-  return { name: 'Natural', hex: '#e6dccb' };
+  if (/\b(sunglasses|shades)\b/i.test(garment)) return TORTOISESHELL;
+  if (/\bhat\b/i.test(garment)) return NATURAL_STRAW;
+  return NATURAL;
 }
 const DENIM = /\b(jeans|denim)\b/i;
 /** Anything that reads as denim in a look (jeans, denim jackets/skirts, chambray shirts);
@@ -130,6 +135,24 @@ const WASHES: Swatch[] = [
   { name: 'Black', hex: '#1f1f22' },
 ];
 
+/** Every color name the engine can give a piece: season palettes, defaults, leather fallbacks,
+ * metals, washes and self-colored swatches. The image endpoint accepts only these. */
+export const ENGINE_COLORS: ReadonlySet<string> = new Set(
+  [
+    ...SEASONS.flatMap((s) => [...s.neutrals, ...s.accents, s.leather]),
+    ...DEFAULT_NEUTRALS,
+    ...DEFAULT_ACCENTS,
+    ...LEATHER_FALLBACKS,
+    GOLD,
+    SILVER,
+    ...SELF_SWATCHES.map(([, s]) => s),
+    TORTOISESHELL,
+    NATURAL_STRAW,
+    NATURAL,
+    ...WASHES,
+  ].map((c) => c.name.toLowerCase()),
+);
+
 /* Generic fabric words in formula garments; stripped when a Kibbe type supplies the fabric */
 const KIBBE_OVERRIDABLE = /\b(silk|satin|linen|wool|merino|cashmere|velvet|chiffon|fine-knit)\s+/gi;
 
@@ -138,7 +161,7 @@ const KIBBE_OVERRIDABLE = /\b(silk|satin|linen|wool|merino|cashmere|velvet|chiff
 const SLIP = /\bslip\b/i;
 
 /* Garment names whose material is structural (denim, leather, knitwear, athletic): Kibbe fabric is not applied */
-const NAMES_FABRIC = /\b(denim|jeans|leather|suede|knit|cable-knit|canvas|straw|woven|lace|flannel|cotton|corduroy|puffer|fleece|track|leggings|joggers|sweatpants|biker|cargo|chinos|sweatshirt|hoodie|windbreaker|graphic|band|metallic|beaded|sequin|velvet|tweed|plaid|gingham|rugby|polo|varsity|vest|pullover|quarter-zip|half-zip|slip)\b/i;
+const NAMES_FABRIC = /\b(denim|jeans|leather|suede|knit|cable-knit|canvas|straw|woven|lace|flannel|cotton|corduroy|puffer|fleece|track|leggings|joggers|sweatpants|biker|cargo|chinos|sweatshirt|hoodie|windbreaker|graphic|band|metallic|beaded|sequin|velvet|tweed|plaid|gingham|rugby|polo|varsity|vest|pullover|quarter-zip|half-zip|slip|mesh|fishnet|thermal|pajama|parachute|faux fur|t-shirt)\b/i;
 
 type FabricFamily = 'shirt' | 'jersey' | 'knit' | 'bottom' | 'skirt' | 'dress' | 'outer';
 
@@ -149,7 +172,7 @@ const DRESSY_WORDS = /^(lush|sensual|glamorous|ornate|luxurious|statement|avant-
 
 /** Which Kibbe fabric family a garment belongs to, or null for shoes/bags/accessories. */
 function fabricFamily(slot: string, garment: string): FabricFamily | null {
-  if (/^(Shoes|Bag|Accessory)$/.test(slot)) return null;
+  if (/^(Shoes|Bag|Accessory|Legwear)$/.test(slot)) return null;
   const g = garment.toLowerCase();
   if (/dress|gown|jumpsuit|suit/.test(g)) return 'dress';
   // Before outerwear: "wrap skirt" is a skirt, not a wrap
@@ -166,6 +189,14 @@ function fabricFamily(slot: string, garment: string): FabricFamily | null {
  * (Naturals want skirts that move), otherwise the trouser/skirt `bottom` list. */
 function fabricsFor(guide: FabricSet, family: FabricFamily): string[] {
   return family === 'skirt' ? guide.skirt ?? guide.bottom : guide[family];
+}
+
+/** Tights and socks only show under a skirt, shorts or a dress; with trousers the one exception is
+ * fishnets under ripped jeans, a grunge staple. `items` is the look so far. */
+function legsShow(items: ItemSpec[], legwear: string): boolean {
+  const bottom = items.find((i) => i.slot === 'Bottom')?.label ?? '';
+  const dress = items.some((i) => i.slot === 'Main piece' && /\b(dress|skirt)\b/i.test(i.label));
+  return dress || /\b(skirt|shorts)\b/i.test(bottom) || (/\bripped\b/i.test(bottom) && /\bfishnet\b/i.test(legwear));
 }
 
 /** Recently shown looks; the generator steers away from these. */
@@ -399,7 +430,7 @@ export function generateOutfits(
   // Shoes/bags take one fixed leather color per season; if its name is disliked, use the
   // allowed leather-friendly color closest in lightness (from the defaults or the season)
   const seasonLeather = season ? season.leather : DEFAULT_LEATHER;
-  const leatherAlternatives = [DEFAULT_LEATHER, { name: 'Tan', hex: '#b08a5e' }, { name: 'Cognac', hex: '#9a5a2e' }, { name: 'Black', hex: '#141414' }, ...seasonNeutrals]
+  const leatherAlternatives = [...LEATHER_FALLBACKS, ...seasonNeutrals]
     .filter((c) => allowedWord(c.name));
   const leather = allowedWord(seasonLeather.name) || !leatherAlternatives.length
     ? seasonLeather
@@ -494,8 +525,10 @@ export function generateOutfits(
         return [...new Set(sameStyle.flatMap((f) => f.pieces.filter((p) => p.slot === slot).flatMap((p) => p.options)))];
       };
       const options = /^(Shoes|Bag)$/.test(piece.slot) ? [...new Set([...piece.options, ...accessoryPool(piece.slot)])] : piece.options;
-      // Otherwise optional pieces (layer, accessory) are dropped if nothing suits the Kibbe type
+      // Otherwise optional pieces (layer, legwear, accessory) are dropped if nothing suits the Kibbe type
       let candidates = options.filter(garmentOk);
+      // Tights and socks are left off when the bottom covers the legs
+      if (!liked && piece.slot === 'Legwear') candidates = candidates.filter((g) => legsShow(items, g));
       // Every look needs shoes and a bag: if dislikes ruled out all of this aesthetic's options
       // (all straw bags for Coastal), borrow from any recipe at this occasion
       if (!liked && !candidates.length && /^(Shoes|Bag)$/.test(piece.slot)) {
@@ -546,9 +579,9 @@ export function generateOutfits(
           if (leavesRoom.length) cohesive = leavesRoom;
         }
         if (cohesive.length) pool = cohesive;
-        // Optional pieces (layer, accessory) are left off rather than break the look; shoes,
+        // Optional pieces (layer, legwear, accessory) are left off rather than break the look; shoes,
         // bag, top, bottom and dress always stay, using the least-clashing option
-        else if (/^(Layer|Accessory)$/.test(piece.slot)) continue;
+        else if (/^(Layer|Legwear|Accessory)$/.test(piece.slot)) continue;
         else if (/^(Shoes|Bag)$/.test(piece.slot)) {
           const wider = [...new Set(formulas.flatMap((f) => f.pieces.filter((p) => p.slot === piece.slot).flatMap((p) => p.options)))]
             .filter(garmentOk)
@@ -678,8 +711,67 @@ export function generateOutfits(
         fabric,
         cut,
         influences,
+        liked,
       });
     }
+
+    // Every look should read as its aesthetic at a glance: two signature pieces, at least one of
+    // them clothing (not only boots or a bag), with the rest kept plain so it never turns into a
+    // costume. Picks above are random within each slot, so a Grunge recipe can roll a cardigan,
+    // satin skirt, loafers and a belt bag with nothing grunge in it; the shortfall is made up by
+    // swapping plain pieces for signature options from the same recipe that fit the rest of the
+    // look. Statement and print limits still apply, so some looks stop at one.
+    if (style?.prefer) {
+      const signature = style.prefer;
+      const text = (i: ItemSpec) => [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ');
+      const isSignature = (i: ItemSpec) => signature.test(text(i));
+      const CLOTHING = ['Top', 'Main piece', 'Bottom', 'Layer'];
+      // Swap the first plain piece in `slots` (in order) for a signature option; false if none fits
+      const swapIn = (slots: string[]): boolean => {
+        for (const slot of slots) {
+          const idx = items.findIndex((i) => i.slot === slot && !i.liked && !isSignature(i));
+          const piece = formula.pieces.find((p) => p.slot === slot);
+          if (idx < 0 || !piece) continue;
+          const others = items.filter((_, j) => j !== idx).map((i) => ({ slot: i.slot, text: text(i) }));
+          const othersDenim = items.some((i, j) => j !== idx && CLOTHING.includes(i.slot) && DENIM_LOOK.test(i.label));
+          // The new piece must fit the look, and every other piece must still fit around it
+          // (a satin dress swapped in next to trainers that were chosen for a jersey dress)
+          const stillFits = (o: string) => {
+            const look = items.map((it, j) => ({ slot: it.slot, text: j === idx ? o : text(it) }));
+            return look.every((c, j) => j === idx || fitsTheLook(c.slot, c.text, look.filter((_, k) => k !== j)));
+          };
+          const fitting = piece.options.filter(
+            (o) => signature.test(o) && garmentOk(o) && !(othersDenim && CLOTHING.includes(slot) && DENIM_LOOK.test(o)) && fitsTheLook(slot, o, others) && stillFits(o),
+          );
+          if (!fitting.length) continue;
+          // Random among the fitting options (unseen ones first), so one piece isn't pinned into every look
+          const fresh = fitting.filter((o) => !recent.garments.includes(o));
+          const option = pick(rng, fresh.length ? fresh : fitting);
+          // The new piece keeps the old one's color role; its fabric and cut are dropped since
+          // they were chosen for a different garment, and a self-colored name loses the palette color
+          const ownColor = SELF_COLORED.test(option);
+          items[idx] = {
+            ...items[idx],
+            label: option,
+            option,
+            fabric: null,
+            cut: [],
+            ownColor,
+            color: ownColor ? ownSwatch(option, plan.metal) : DENIM.test(option) ? wash : LEATHERY.test(option) ? plan.leather : items[idx].color,
+            query: [...lookMods, ownColor ? null : items[idx].color.name.toLowerCase(), option, 'women'].filter(Boolean).join(' '),
+          };
+          return true;
+        }
+        return false;
+      };
+      // A clothing signature first (it defines the look), then up to two in total from any slot
+      if (!items.some((i) => CLOTHING.includes(i.slot) && isSignature(i))) swapIn(CLOTHING);
+      while (items.filter(isSignature).length < 2 && swapIn([...CLOTHING, 'Shoes', 'Bag']));
+    }
+
+    // A signature swap can turn a skirt into jeans; tights chosen for the skirt then come off
+    const legIdx = items.findIndex((i) => i.slot === 'Legwear' && !i.liked);
+    if (legIdx >= 0 && !legsShow(items, items[legIdx].label)) items.splice(legIdx, 1);
 
     // A belt sits at the waistband. With a top, the top must be tucked in (an untucked shirt
     // would put the belt over it); a belt over a sweater, cardigan or tunic is dropped.

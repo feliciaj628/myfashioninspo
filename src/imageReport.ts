@@ -1,6 +1,11 @@
 // "Report a problem" on an outfit image: the shape of a report, its validation, and the GitHub
 // issue it becomes. Shared by the card (problem list) and api/report-image.ts (validate + file).
 
+import { buildPrompt } from './catalog.js';
+import { parseImageRequest, type ImageRequest } from './outfitImage.js';
+import { OCCASIONS } from './styleData.js';
+import { MODEL_SIZES } from './types.js';
+
 /** What the reporter can tick as wrong */
 export const PROBLEM_KINDS = {
   'wrong-piece': 'A piece looks wrong (wrong item, color or fabric)',
@@ -15,20 +20,16 @@ export interface ImageReport {
   problems: ProblemKind[];
   note: string;
   outfitName: string;
-  occasion: string;
   aesthetic: string | null;
-  modelSize: string;
-  /** what the card lists, e.g. "Bag: Brown belt bag" */
-  pieces: string[];
-  /** the /gen-img/image/... path the card rendered; holds the full prompt and seed */
-  imagePath: string;
+  /** the exact request the card rendered; the server rebuilds the prompt from it */
+  image: ImageRequest;
 }
 
 export const NOTE_MAX = 1000;
-const LIMITS = { name: 200, piece: 300, pieces: 12, path: 4000 };
+const NAME_MAX = 200;
 
-/** Rejects anything that isn't a well-formed report from the card, so the endpoint can't be
- * used to post arbitrary text or outside links into the repo. Returns an error message. */
+/** Rejects anything that isn't a well-formed report from the card, so the endpoint can't be used
+ * to post arbitrary text or links into the repo. Returns an error message. */
 export function parseReport(body: unknown): ImageReport | string {
   if (!body || typeof body !== 'object') return 'Report must be a JSON object';
   const b = body as Record<string, unknown>;
@@ -38,28 +39,26 @@ export function parseReport(body: unknown): ImageReport | string {
   if (!problems.length) return 'Pick at least one problem';
   const note = str(b.note ?? '', NOTE_MAX);
   if (note === null) return `Note must be under ${NOTE_MAX} characters`;
-  const outfitName = str(b.outfitName, LIMITS.name);
-  const occasion = str(b.occasion, LIMITS.name);
-  const modelSize = str(b.modelSize, LIMITS.name);
-  const aesthetic = b.aesthetic === null ? null : str(b.aesthetic, LIMITS.name);
-  if (!outfitName || !occasion || !modelSize || aesthetic === '') return 'Missing outfit details';
-  if (b.aesthetic !== null && aesthetic === null) return 'Missing outfit details';
-  const pieces = Array.isArray(b.pieces) ? b.pieces.map((p) => str(p, LIMITS.piece)) : [];
-  if (!pieces.length || pieces.length > LIMITS.pieces || pieces.some((p) => !p)) return 'Missing outfit pieces';
-  const imagePath = str(b.imagePath, LIMITS.path);
-  // Only this site's own image route, never an outside link
-  if (!imagePath || !/^\/gen-img\/image\/[^/?#]+\?[\w=&%.-]*$/.test(imagePath)) return 'Invalid image link';
+  const outfitName = str(b.outfitName, NAME_MAX);
+  const aesthetic = b.aesthetic === null ? null : str(b.aesthetic, NAME_MAX);
+  if (!outfitName || aesthetic === '' || (b.aesthetic !== null && aesthetic === null)) return 'Missing outfit details';
+  // Same validation as the image endpoint: only outfits the site could have generated
+  const image = parseImageRequest(b.image);
+  if (typeof image === 'string') return `Invalid outfit: ${image}`;
 
-  return { problems: [...new Set(problems)], note, outfitName, occasion, aesthetic, modelSize, pieces: pieces as string[], imagePath };
+  return { problems: [...new Set(problems)], note, outfitName, aesthetic, image };
 }
 
-/** Markdown issue: what's wrong first, then everything needed to reproduce and fix it. */
-export function issueFor(r: ImageReport, siteOrigin: string): { title: string; body: string; labels: string[] } {
-  const [path, query] = r.imagePath.split('?');
-  const prompt = decodeURIComponent(path.replace('/gen-img/image/', ''));
-  const seed = new URLSearchParams(query).get('seed') ?? 'unknown';
+/** Markdown issue: what's wrong first, then everything needed to reproduce and fix it.
+ * `imageUrl` is the signed link that re-renders the same picture, when the server can sign one. */
+export function issueFor(r: ImageReport, imageUrl: string | null): { title: string; body: string; labels: string[] } {
+  const { prompt, seed } = buildPrompt(r.image);
   // Backticks would break the markdown code spans; @ would ping GitHub users
   const clean = (s: string) => s.replace(/`/g, "'").replace(/@/g, '@\u200b');
+  const occasion = OCCASIONS.find((o) => o.id === r.image.occasion)?.label ?? r.image.occasion;
+  const modelSize = MODEL_SIZES.find(([id]) => id === r.image.modelSize)?.[1] ?? r.image.modelSize;
+  const piece = (p: ImageRequest['pieces'][number]) =>
+    `${p.slot}: ${[p.ownColor ? null : p.color, p.fabric, ...p.cut.filter((c) => !c.startsWith('with ')), p.label, ...p.cut.filter((c) => c.startsWith('with '))].filter(Boolean).join(' ')}${p.liked ? ' (from Likes)' : ''}`;
   const body = [
     '### What looks wrong',
     ...r.problems.map((p) => `- ${PROBLEM_KINDS[p]}`),
@@ -67,22 +66,28 @@ export function issueFor(r: ImageReport, siteOrigin: string): { title: string; b
     '',
     '### Outfit',
     `- **Look:** ${clean(r.outfitName)}`,
-    `- **Occasion:** ${clean(r.occasion)}`,
+    `- **Occasion:** ${occasion}`,
     `- **Aesthetic:** ${r.aesthetic ? clean(r.aesthetic) : 'none picked'}`,
-    `- **Model size:** ${clean(r.modelSize)}`,
+    `- **Model size:** ${modelSize}`,
     '',
     '### Pieces on the card',
-    ...r.pieces.map((p) => `- ${clean(p)}`),
+    ...r.image.pieces.map((p) => `- ${clean(piece(p))}`),
     '',
     '### Image',
-    `[Open the reported image](${siteOrigin}${r.imagePath}) (same prompt and seed, so it shows the same picture)`,
-    '',
-    `**Seed:** \`${seed}\``,
+    ...(imageUrl ? [`[Open the reported image](${imageUrl}) (same outfit and seed, so it shows the same picture)`, ''] : []),
+    `**Seed:** \`${seed}\` (same prompt + seed re-renders the same picture)`,
     '',
     '<details><summary>Full image prompt</summary>',
     '',
     '```text',
     prompt.replace(/```/g, "'''"),
+    '```',
+    '</details>',
+    '',
+    '<details><summary>Image request (JSON)</summary>',
+    '',
+    '```json',
+    JSON.stringify(r.image, null, 2).replace(/```/g, "'''"),
     '```',
     '</details>',
   ].join('\n');

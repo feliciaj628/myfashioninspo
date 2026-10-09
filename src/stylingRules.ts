@@ -153,8 +153,8 @@ export const STYLE_RULES: Record<string, StylingRule> = {
     avoid: ["graphic","logo","ruffle","sequin","fringe","floral","leopard","plaid","studded","patchwork","embroidered","puff-sleeve","beaded","tie-dye"],
   },
   "grunge": {
-    rules: "90s grunge: flannel shirts, band tees, ripped jeans, slip dresses layered over tees, leather jackets, plaid skirts, and combat or chunky boots.",
-    prefer: ["flannel","band tee","ripped","slip dress","leather jacket","plaid","combat boots","chunky boots","thermal","mom jeans","moto","oversized","beanie","fishnet","velvet","platform boots"],
+    rules: "90s grunge, from soft to punk: band and skull tees, flannel, mesh and fishnet, ripped or baggy jeans, plaid minis, slip and babydoll dresses, leather jackets, fishnet or ripped tights, chokers, chains and studs, with combat boots, platforms or worn-in high-tops.",
+    prefer: ["flannel","band tee","band sweatshirt","graphic tee","skull","skeleton","ripped","distressed","slip dress","babydoll","leather jacket","faux leather","plaid","combat boots","chunky boots","platform boots","creepers","high-tops","thermal","mom jeans","baggy","cargo","moto","oversized","beanie","fishnet","mesh","velvet","choker","studded","spiked","chain","safety-pin","patch-covered","fingerless","corset","striped long-sleeve","platform mary janes"],
     avoid: ["pearl","tweed","polo","penny loafers","ballet flats","twinset","pussy-bow","sheath","pumps","kitten heels","boat shoes","cable-knit"],
   },
   "boho": {

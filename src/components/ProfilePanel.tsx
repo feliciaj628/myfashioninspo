@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { Profile } from '../types';
-import { BODY_MATRIX_ENABLED, BODY_MATRIX_TYPES, ESSENCES, KIBBE, SEASONS, STYLES } from '../styleData';
+import type { Profile } from '../types.js';
+import { BODY_MATRIX_ENABLED, BODY_MATRIX_TYPES, ESSENCES, KIBBE, SEASONS, STYLES } from '../styleData.js';
 
 function CollapsibleSection({
   title,

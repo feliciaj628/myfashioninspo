@@ -1,5 +1,5 @@
-import { EMPTY_PROFILE, MODEL_SIZES, type Profile } from './types';
-import { LEGACY_STYLE_IDS, OCCASIONS, STYLES } from './styleData';
+import { EMPTY_PROFILE, MODEL_SIZES, type Profile } from './types.js';
+import { LEGACY_STYLE_IDS, OCCASIONS, STYLES } from './styleData.js';
 
 const PROFILE_KEY = 'sg-profile';
 

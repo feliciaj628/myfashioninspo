@@ -55,6 +55,8 @@ export interface ItemSpec {
   /** the formula option this piece came from, before cut/fabric words ("woven tote");
    * used to avoid repeating a piece across consecutive looks */
   option: string;
+  /** true when this piece is one of the user's Likes, in their own words */
+  liked: boolean;
 }
 
 export interface Outfit {

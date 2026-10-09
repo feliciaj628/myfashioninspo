@@ -3,7 +3,8 @@
  * (one neutral base, one second neutral, at most one accent, leather shoes/bag)
  * instead of a random color per garment. Options within a piece are interchangeable.
  * Every formula is tagged with 1-3 style aesthetics (see STYLES in styleData.ts); each
- * aesthetic has at least two formulas per occasion. */
+ * aesthetic has at least two formulas per occasion. A Legwear piece (tights, socks) is kept only
+ * when the legs show: skirts, shorts and dresses, or fishnets under ripped jeans. */
 
 export type ColorRole = 'base' | 'second' | 'accent' | 'leather' | 'metal' | 'none';
 
@@ -31,8 +32,8 @@ const p = (slot: string, options: string[], role: ColorRole, estMin: number, est
 export const FORMULAS: Record<string, Formula[]> = {
   everyday: [
     { id: 'ev-sweater-jeans', styles: ['old-money', 'minimalist', 'preppy'], pieces: [
-      p('Top', ['crewneck sweater', 'fine-knit sweater', 'v-neck sweater', 'boat-neck sweater'], 'accent', 30, 100),
-      p('Bottom', ['straight-leg jeans', 'slim trousers', 'wide-leg jeans', 'cigarette trousers'], 'base', 40, 130),
+      p('Top', ['crewneck sweater', 'fine-knit sweater', 'v-neck sweater', 'boat-neck sweater', 'cable-knit sweater', 'cashmere crewneck'], 'accent', 30, 100),
+      p('Bottom', ['straight-leg jeans', 'slim trousers', 'wide-leg jeans', 'cigarette trousers', 'pleated trousers'], 'base', 40, 130),
       p('Shoes', ['loafers', 'ballet flats', 'leather sneakers', 'ankle boots'], 'leather', 50, 160),
       p('Bag', ['leather tote', 'shoulder bag', 'crossbody bag'], 'leather', 40, 180),
       p('Accessory', ['small hoop earrings', 'stud earrings', 'thin chain necklace', 'pendant necklace'], 'metal', 15, 70),
@@ -57,7 +58,7 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Bag', ['straw bag', 'woven shoulder bag', 'fringe crossbody bag'], 'leather', 30, 120),
     ] },
     { id: 'ev-shirtdress', styles: ['minimalist', 'preppy', 'coastal'], pieces: [
-      p('Main piece', ['belted shirt dress', 'knit midi dress', 'polo dress', 't-shirt dress'], 'accent', 50, 160),
+      p('Main piece', ['belted shirt dress', 'knit midi dress', 'polo dress', 't-shirt dress', 'column slip dress'], 'accent', 50, 160),
       p('Shoes', ['leather sneakers', 'loafers', 'flat sandals', 'ballet flats'], 'leather', 50, 160),
       p('Bag', ['leather tote', 'crossbody bag', 'bucket bag'], 'leather', 40, 180),
       p('Accessory', ['slim belt', 'small hoop earrings', 'stud earrings', 'drop earrings'], 'metal', 15, 70),
@@ -69,15 +70,46 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Shoes', ['combat boots', 'chelsea boots', 'platform boots', 'chunky loafers'], 'leather', 80, 200),
       p('Bag', ['crossbody bag', 'studded shoulder bag', 'belt bag'], 'leather', 30, 120),
     ] },
-    { id: 'ev-slipskirt-edge', styles: ['grunge', 'y2k'], pieces: [
+    // Casual edge: denim, leather and plaid minis or ripped jeans. Satin slip skirts stay in the
+    // date and event recipes, where the shine belongs, instead of turning up in everyday looks.
+    { id: 'ev-miniskirt-edge', styles: ['grunge', 'y2k'], pieces: [
       p('Top', ['oversized knit sweater', 'cropped cardigan', 'band tee', 'mesh long-sleeve top'], 'second', 25, 90),
-      p('Bottom', ['satin slip skirt', 'leather mini skirt', 'pleated mini skirt', 'plaid mini skirt'], 'base', 40, 130),
+      p('Bottom', ['ripped black jeans', 'leather mini skirt', 'denim mini skirt', 'plaid mini skirt', 'black mini skirt'], 'base', 40, 130),
       p('Shoes', ['combat boots', 'knee-high boots', 'platform loafers'], 'leather', 80, 200),
       p('Bag', ['chain shoulder bag', 'studded crossbody bag', 'mini shoulder bag'], 'leather', 40, 180),
     ] },
+    // Grunge-only recipes carry the full vocabulary: band tees, flannel, fishnets, studs and chains
+    { id: 'ev-grunge-band-tee', styles: ['grunge'], pieces: [
+      p('Top', ['oversized band tee', 'vintage graphic tee', 'faded black tee', 'skull-print tee', 'skeleton-print long-sleeve tee', 'striped long-sleeve tee', 'black ribbed tank top'], 'second', 15, 50),
+      p('Bottom', ['ripped black jeans', 'distressed straight-leg jeans', 'black cargo pants', 'plaid mini skirt', 'black denim shorts', 'denim mini skirt'], 'base', 30, 110),
+      p('Legwear', ['black fishnet tights', 'ripped black tights', 'sheer black tights', 'striped knee-high socks'], 'second', 8, 30),
+      p('Layer', ['oversized flannel shirt', 'distressed denim jacket', 'faux leather jacket', 'military jacket', 'bomber jacket', 'patch-covered denim jacket', 'plaid flannel shirt tied around the waist'], 'accent', 40, 160),
+      p('Shoes', ['black canvas high-tops', 'combat boots', 'chunky lace-up boots', 'platform canvas sneakers'], 'leather', 50, 180),
+      p('Bag', ['black shoulder bag', 'studded shoulder bag', 'canvas messenger bag', 'distressed backpack'], 'leather', 25, 120),
+      p('Accessory', ['black velvet choker', 'chain necklace', 'black studded belt', 'black grommet belt', 'black beanie', 'chunky silver rings', 'wallet chain', 'chain bracelet', 'black leather bracelet'], 'metal', 10, 60),
+    ] },
+    // Soft grunge: babydoll, butterfly and star details, sheer tights and mary janes
+    { id: 'ev-grunge-soft', styles: ['grunge'], pieces: [
+      p('Top', ['oversized striped sweater', 'distressed sweater', 'oversized knit sweater', 'slouchy cardigan', 'faded hoodie', 'butterfly-print tee', 'star-print tee', 'black babydoll top', 'floral mesh top', 'sheer-sleeve top'], 'accent', 20, 80),
+      p('Bottom', ['plaid mini skirt', 'pleated mini skirt', 'ruffled black mini skirt', 'denim mini skirt', 'lace-trim shorts', 'black denim shorts', 'distressed denim mini skirt', 'corduroy mini skirt'], 'base', 25, 90),
+      p('Legwear', ['sheer black tights', 'black fishnet tights', 'floral tights', 'thigh-high socks', 'lace-trim socks', 'leg warmers', 'patterned ankle socks', 'sheer white tights'], 'second', 8, 30),
+      p('Shoes', ['platform mary janes', 'black platform sneakers', 'combat boots', 'chunky loafers'], 'leather', 50, 160),
+      p('Bag', ['slouchy hobo bag', 'mini messenger bag', 'baguette bag', 'black shoulder bag'], 'leather', 25, 110),
+      p('Accessory', ['moon necklace', 'butterfly necklace', 'star earrings', 'layered silver necklaces', 'pendant necklace', 'hoop earrings', 'butterfly hair clips', 'black lace hair bow', 'black velvet hair ribbon', 'black beret'], 'metal', 10, 50),
+    ] },
+    // Dark / punk grunge: mesh, skulls, spikes, safety pins and platform boots
+    { id: 'ev-grunge-punk', styles: ['grunge'], pieces: [
+      p('Top', ['band tee', 'black mesh top', 'skull-print hoodie', 'distressed black sweater', 'fishnet long-sleeve top', 'corset top'], 'second', 20, 80),
+      p('Bottom', ['ripped black jeans', 'black cargo pants', 'faux leather pants', 'plaid punk pants with buckle straps', 'black denim shorts'], 'base', 35, 120),
+      p('Legwear', ['black fishnet tights', 'ripped black tights', 'striped tights'], 'second', 8, 30),
+      p('Layer', ['faux leather jacket', 'patch-covered denim jacket', 'military jacket'], 'base', 50, 200),
+      p('Shoes', ['black platform boots', 'black combat boots', 'platform creepers', 'chunky lace-up boots'], 'leather', 60, 200),
+      p('Bag', ['studded shoulder bag', 'chain-strap bag', 'black crossbody bag'], 'leather', 25, 120),
+      p('Accessory', ['black studded choker', 'black spiked choker', 'safety-pin necklace', 'spiked bracelet', 'black studded bracelet', 'safety-pin earrings', 'skull earrings', 'skull rings', 'black fingerless fishnet gloves', 'black fingerless gloves', 'black fishnet sleeves', 'chain belt', 'spiked hair clips'], 'metal', 10, 60),
+    ] },
     { id: 'ev-street-hoodie', styles: ['streetwear', 'athleisure'], pieces: [
       p('Top', ['oversized hoodie', 'oversized tee', 'cropped sweatshirt', 'graphic sweatshirt'], 'accent', 30, 90),
-      p('Bottom', ['wide-leg cargo pants', 'relaxed straight jeans', 'baggy jeans', 'parachute pants'], 'base', 40, 120),
+      p('Bottom', ['wide-leg cargo pants', 'relaxed straight jeans', 'baggy jeans', 'parachute pants', 'wide-leg track pants'], 'base', 40, 120),
       p('Shoes', ['chunky sneakers', 'retro sneakers', 'high-top sneakers', 'skate shoes'], 'second', 60, 160),
       p('Bag', ['crossbody bag', 'mini backpack', 'belt bag'], 'base', 30, 100),
       p('Accessory', ['baseball cap', 'beanie'], 'second', 15, 40),
@@ -123,9 +155,9 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Bag', ['leather satchel', 'top-handle bag', 'saddle bag'], 'leather', 40, 150),
     ] },
     { id: 'ev-minimal-mono', styles: ['minimalist', 'old-money'], pieces: [
-      p('Top', ['fine-knit tank', 'boxy cotton tee', 'mock-neck knit top'], 'base', 20, 80),
+      p('Top', ['fine-knit tank', 'boxy cotton tee', 'mock-neck knit top', 'cashmere crewneck'], 'base', 20, 80),
       p('Bottom', ['wide-leg trousers', 'column maxi skirt', 'straight-leg trousers'], 'base', 50, 140),
-      p('Layer', ['long cardigan', 'collarless coat', 'oversized shirt worn open'], 'second', 50, 200),
+      p('Layer', ['long cardigan', 'collarless coat', 'oversized shirt worn open', 'camel coat'], 'second', 50, 200),
       p('Shoes', ['minimal leather sandals', 'square-toe flats', 'leather sneakers'], 'leather', 50, 160),
       p('Bag', ['slouchy tote', 'minimal shoulder bag'], 'leather', 50, 200),
     ] },
@@ -200,11 +232,11 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Shoes', ['ballet flats', 'kitten heels', 'mary jane heels', 'penny loafers'], 'leather', 50, 180),
       p('Bag', ['top-handle bag', 'leather satchel'], 'leather', 60, 220),
     ] },
-    { id: 'wk-edgy', styles: ['grunge', 'minimalist'], pieces: [
-      p('Top', ['fitted turtleneck', 'silk shell', 'fitted mock-neck top'], 'second', 30, 110),
-      p('Layer', ['leather blazer', 'oversized blazer', 'longline vest'], 'leather', 90, 280),
+    { id: 'wk-edgy', styles: ['minimalist'], pieces: [
+      p('Top', ['fitted turtleneck', 'silk shell', 'fitted mock-neck top', 'fitted thermal top'], 'second', 30, 110),
+      p('Layer', ['leather blazer', 'oversized blazer', 'longline vest', 'leather moto jacket'], 'leather', 90, 280),
       p('Bottom', ['straight-leg trousers', 'leather midi skirt', 'cigarette trousers'], 'base', 60, 160),
-      p('Shoes', ['pointed ankle boots', 'chunky loafers', 'lug-sole chelsea boots'], 'leather', 70, 200),
+      p('Shoes', ['pointed ankle boots', 'chunky loafers', 'lug-sole chelsea boots', 'chunky boots'], 'leather', 70, 200),
       p('Bag', ['structured tote', 'box bag'], 'leather', 80, 250),
     ] },
     { id: 'wk-relaxed', styles: ['coastal', 'minimalist'], pieces: [
@@ -215,8 +247,9 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Bag', ['slouchy leather tote', 'woven leather tote'], 'leather', 60, 220),
     ] },
     { id: 'wk-smart-knit-trouser', styles: ['athleisure', 'streetwear'], pieces: [
-      p('Top', ['fine-knit polo', 'merino crewneck', 'half-zip sweater', 'quarter-zip sweater'], 'accent', 40, 120),
+      p('Top', ['fine-knit polo', 'merino crewneck', 'half-zip sweater', 'quarter-zip sweater', 'oversized crewneck sweatshirt'], 'accent', 40, 120),
       p('Bottom', ['pleated wide-leg trousers', 'tailored joggers', 'straight-leg trousers'], 'base', 50, 150),
+      p('Layer', ['oversized bomber jacket', 'zip-up track jacket', 'oversized blazer'], 'second', 60, 220),
       p('Shoes', ['clean leather sneakers', 'chunky loafers', 'minimal trainers'], 'leather', 60, 180),
       p('Bag', ['nylon tote', 'leather backpack', 'structured crossbody bag'], 'leather', 60, 220),
     ] },
@@ -278,8 +311,25 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Top', ['fine-knit turtleneck', 'fitted mock-neck top', 'ribbed crewneck sweater', 'scoop-neck knit top'], 'second', 30, 110),
       p('Bottom', ['plaid midi skirt', 'plaid wide-leg trousers', 'tartan pencil skirt', 'straight-leg trousers'], 'accent', 45, 140),
       p('Layer', ['oversized blazer', 'leather blazer', 'longline cardigan'], 'base', 60, 250),
-      p('Shoes', ['lug-sole loafers', 'chelsea boots', 'lace-up ankle boots'], 'leather', 70, 200),
+      p('Shoes', ['lug-sole loafers', 'chelsea boots', 'lace-up ankle boots', 'combat boots'], 'leather', 70, 200),
       p('Bag', ['structured tote', 'leather shoulder bag'], 'leather', 60, 220),
+    ] },
+    { id: 'wk-grunge-tailored', styles: ['grunge'], pieces: [
+      p('Top', ['striped long-sleeve tee', 'fitted thermal top', 'ribbed black turtleneck', 'oversized knit sweater', 'plaid button-up shirt'], 'accent', 25, 90),
+      p('Bottom', ['pinstripe trousers', 'plaid wide-leg trousers', 'faux leather pants', 'corduroy pants', 'wide-leg black jeans'], 'base', 45, 140),
+      p('Layer', ['oversized blazer', 'faux leather jacket', 'oversized cardigan', 'black trench coat'], 'second', 60, 250),
+      p('Shoes', ['chunky loafers', 'platform mary janes', 'chunky lace-up boots', 'combat boots'], 'leather', 60, 200),
+      p('Bag', ['black shoulder bag', 'vintage leather bag', 'canvas messenger bag'], 'leather', 50, 200),
+      p('Accessory', ['chain necklace', 'chunky silver rings', 'cross necklace', 'layered silver necklaces', 'ear cuff', 'mismatched silver earrings'], 'metal', 15, 80),
+    ] },
+    { id: 'wk-grunge-skirt', styles: ['grunge'], pieces: [
+      p('Top', ['fitted thermal top', 'striped long-sleeve tee', 'ribbed black turtleneck', 'distressed sweater'], 'accent', 25, 90),
+      p('Bottom', ['plaid midi skirt', 'pleated midi skirt', 'maxi denim skirt', 'faux leather midi skirt'], 'base', 40, 130),
+      p('Legwear', ['opaque black tights', 'sheer black tights', 'patterned black tights', 'knee-high socks'], 'second', 8, 30),
+      p('Layer', ['oversized cardigan', 'oversized blazer', 'faux leather jacket'], 'second', 50, 220),
+      p('Shoes', ['chunky loafers', 'platform mary janes', 'lace-up boots', 'combat boots'], 'leather', 60, 200),
+      p('Bag', ['black shoulder bag', 'vintage leather bag', 'crossbody bag'], 'leather', 40, 200),
+      p('Accessory', ['chain necklace', 'cross earrings', 'pendant necklace', 'black grommet belt', 'black double-hole belt', 'mini hair clips'], 'metal', 15, 80),
     ] },
     { id: 'wk-athleisure-knit', styles: ['athleisure', 'minimalist'], pieces: [
       p('Top', ['knit polo', 'fine-knit quarter-zip', 'ribbed knit top', 'zip-front knit cardigan'], 'accent', 40, 120),
@@ -311,12 +361,13 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Accessory', ['delicate necklace', 'drop earrings', 'thin bangle'], 'metal', 20, 90),
     ] },
     { id: 'dt-cami-jacket', styles: ['grunge'], pieces: [
-      p('Top', ['silk camisole', 'lace-trim camisole', 'fitted band tee', 'fitted bodysuit', 'ribbed tank top'], 'accent', 25, 110),
-      p('Layer', ['leather jacket', 'cropped leather jacket', 'leather moto jacket', 'oversized flannel shirt', 'cropped denim jacket'], 'leather', 80, 280),
-      p('Bottom', ['leather midi skirt', 'satin slip skirt', 'plaid mini skirt', 'ripped straight-leg jeans', 'black skinny jeans'], 'second', 40, 150),
-      p('Shoes', ['heeled ankle boots', 'platform boots', 'combat boots'], 'leather', 70, 220),
-      p('Bag', ['chain shoulder bag', 'mini crossbody bag'], 'leather', 40, 200),
-      p('Accessory', ['choker necklace', 'layered necklaces', 'stacked rings'], 'metal', 15, 80),
+      p('Top', ['silk camisole', 'lace-trim camisole', 'fitted band tee', 'fitted bodysuit', 'ribbed tank top', 'black mesh top', 'corset top', 'off-the-shoulder top'], 'accent', 25, 110),
+      p('Layer', ['leather jacket', 'cropped leather jacket', 'leather moto jacket', 'oversized flannel shirt', 'cropped denim jacket', 'faux leather jacket'], 'leather', 80, 280),
+      p('Bottom', ['leather midi skirt', 'satin slip skirt', 'plaid mini skirt', 'ripped straight-leg jeans', 'black skinny jeans', 'faux leather pants', 'black denim mini skirt'], 'second', 40, 150),
+      p('Legwear', ['black fishnet tights', 'sheer black tights', 'ripped black tights'], 'second', 8, 30),
+      p('Shoes', ['heeled ankle boots', 'platform boots', 'combat boots', 'platform mary janes', 'lace-up boots'], 'leather', 70, 220),
+      p('Bag', ['chain shoulder bag', 'mini crossbody bag', 'studded purse'], 'leather', 40, 200),
+      p('Accessory', ['choker necklace', 'layered necklaces', 'stacked rings', 'black lace choker', 'cross necklace', 'chain belt', 'hoop earrings'], 'metal', 15, 80),
     ] },
     { id: 'dt-lbd', styles: ['old-money', 'feminine'], pieces: [
       p('Main piece', ['fitted sheath dress', 'fitted knit dress', 'square-neck mini dress', 'off-shoulder midi dress'], 'base', 60, 200),
@@ -404,11 +455,21 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Accessory', ['pearl earrings', 'slim watch', 'pearl necklace'], 'metal', 25, 150),
     ] },
     { id: 'dt-grunge-dress', styles: ['grunge'], pieces: [
-      p('Main piece', ['velvet slip dress', 'satin slip dress', 'lace-trim slip dress', 'floral mini dress'], 'accent', 40, 160),
-      p('Layer', ['leather moto jacket', 'oversized flannel shirt', 'cropped cardigan'], 'base', 40, 250),
-      p('Shoes', ['combat boots', 'platform boots', 'heeled ankle boots'], 'leather', 60, 200),
-      p('Bag', ['chain shoulder bag', 'mini crossbody bag'], 'leather', 30, 150),
-      p('Accessory', ['layered necklaces', 'choker necklace', 'stacked rings'], 'metal', 15, 80),
+      p('Main piece', ['velvet slip dress', 'satin slip dress', 'lace-trim slip dress', 'black slip dress', 'slip dress layered over a fitted tee', 'mesh layered dress', 'black babydoll dress', 'plaid mini dress', 'floral mini dress'], 'accent', 40, 160),
+      p('Legwear', ['sheer black tights', 'black fishnet tights', 'lace-trim socks'], 'second', 8, 30),
+      p('Layer', ['leather moto jacket', 'oversized flannel shirt', 'cropped cardigan', 'faux leather jacket', 'faux fur jacket', 'oversized blazer'], 'base', 40, 250),
+      p('Shoes', ['combat boots', 'platform boots', 'heeled ankle boots', 'platform mary janes'], 'leather', 60, 200),
+      p('Bag', ['chain shoulder bag', 'mini crossbody bag', 'baguette bag'], 'leather', 30, 150),
+      p('Accessory', ['layered necklaces', 'choker necklace', 'stacked rings', 'black velvet choker', 'cross necklace', 'black arm warmers'], 'metal', 15, 80),
+    ] },
+    { id: 'dt-grunge-punk', styles: ['grunge'], pieces: [
+      p('Top', ['corset top', 'black mesh top', 'lace-trim camisole', 'fishnet long-sleeve top', 'off-the-shoulder top'], 'accent', 25, 110),
+      p('Bottom', ['faux leather pants', 'black mini skirt', 'pinstripe trousers', 'plaid mini skirt', 'ripped black jeans'], 'base', 40, 150),
+      p('Legwear', ['black fishnet tights', 'sheer black tights', 'ripped black tights'], 'second', 8, 30),
+      p('Layer', ['faux leather jacket', 'distressed leather coat', 'black trench coat', 'faux fur jacket', 'oversized blazer'], 'second', 60, 250),
+      p('Shoes', ['black platform boots', 'lace-up boots', 'platform mary janes', 'platform creepers'], 'leather', 60, 200),
+      p('Bag', ['chain-strap bag', 'studded purse', 'baguette bag'], 'leather', 30, 160),
+      p('Accessory', ['black studded choker', 'black lace choker', 'cross necklace', 'skull rings', 'black lace gloves', 'chain belt', 'ear cuff'], 'metal', 15, 80),
     ] },
     { id: 'dt-street', styles: ['streetwear', 'y2k'], pieces: [
       p('Top', ['fitted graphic tee', 'corset top', 'ribbed tank top', 'fitted baby tee'], 'second', 20, 90),
@@ -435,7 +496,7 @@ export const FORMULAS: Record<string, Formula[]> = {
   event: [
     { id: 'evt-gown', styles: ['old-money', 'minimalist'], pieces: [
       p('Main piece', ['floor-length gown', 'satin evening dress', 'one-shoulder gown', 'column gown'], 'accent', 120, 400),
-      p('Layer', ['evening wrap', 'satin stole', 'cropped evening jacket'], 'second', 50, 200),
+      p('Layer', ['evening wrap', 'satin stole', 'cropped evening jacket', 'cashmere wrap'], 'second', 50, 200),
       p('Shoes', ['strappy heels', 'pointed-toe pumps', 'metallic sandals'], 'metal', 80, 250),
       p('Bag', ['metallic clutch', 'box clutch', 'beaded clutch'], 'metal', 40, 200),
       p('Accessory', ['statement earrings', 'delicate bracelet', 'drop earrings'], 'metal', 25, 150),
@@ -455,7 +516,7 @@ export const FORMULAS: Record<string, Formula[]> = {
     ] },
     { id: 'evt-cocktail', styles: ['feminine', 'preppy'], pieces: [
       p('Main piece', ['cocktail dress', 'tea-length dress', 'fit-and-flare dress', 'sweetheart midi dress'], 'accent', 90, 300),
-      p('Layer', ['cropped bolero', 'tailored coat', 'faux fur stole'], 'base', 60, 250),
+      p('Layer', ['cropped bolero', 'tailored coat', 'faux fur stole', 'navy blazer', 'cropped tweed blazer'], 'base', 60, 250),
       p('Shoes', ['kitten heels', 'slingback heels', 'satin pumps'], 'leather', 70, 220),
       p('Bag', ['beaded clutch', 'top-handle mini bag'], 'metal', 40, 180),
     ] },
@@ -472,7 +533,7 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Bag', ['metallic mini bag', 'chain clutch'], 'metal', 40, 180),
     ] },
     { id: 'evt-old-money', styles: ['old-money', 'preppy'], pieces: [
-      p('Main piece', ['silk column gown', 'long-sleeve satin gown', 'boat-neck midi dress', 'sheath dress'], 'base', 120, 450),
+      p('Main piece', ['silk column gown', 'long-sleeve satin gown', 'boat-neck midi dress', 'sheath dress', 'pleated midi dress'], 'base', 120, 450),
       p('Layer', ['wool wrap coat', 'cashmere wrap', 'tailored evening coat'], 'second', 100, 350),
       p('Shoes', ['pointed-toe pumps', 'satin slingback heels', 'kitten heels'], 'leather', 80, 260),
       p('Bag', ['structured top-handle bag', 'box clutch'], 'leather', 80, 300),
@@ -514,8 +575,8 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Accessory', ['pearl drop earrings', 'shell pendant necklace', 'delicate anklet'], 'metal', 20, 100),
     ] },
     { id: 'evt-coastal-suit', styles: ['coastal', 'minimalist', 'old-money'], pieces: [
-      p('Main piece', ['linen trouser suit', 'linen tuxedo suit', 'silk wide-leg pantsuit', 'crepe trouser suit'], 'base', 150, 400),
-      p('Top', ['silk camisole', 'satin shell top', 'silk halter top'], 'second', 40, 130),
+      p('Main piece', ['linen trouser suit', 'linen tuxedo suit', 'silk wide-leg pantsuit', 'crepe trouser suit', 'cashmere-blend tailored trouser suit'], 'base', 150, 400),
+      p('Top', ['silk camisole', 'satin shell top', 'silk halter top', 'silk button-up shirt'], 'second', 40, 130),
       p('Shoes', ['heeled espadrille sandals', 'strappy block-heel sandals', 'leather slide heels'], 'leather', 60, 200),
       p('Bag', ['straw clutch', 'box clutch'], 'leather', 40, 180),
       p('Accessory', ['pearl drop earrings', 'delicate chain necklace'], 'metal', 20, 100),
@@ -535,18 +596,19 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Accessory', ['chunky chain necklace', 'statement hoop earrings', 'cuff bracelet'], 'metal', 20, 120),
     ] },
     { id: 'evt-grunge', styles: ['grunge'], pieces: [
-      p('Main piece', ['velvet slip dress', 'lace-trim satin slip dress', 'velvet midi dress', 'lace midi dress'], 'accent', 90, 300),
-      p('Layer', ['leather moto jacket', 'cropped leather jacket', 'velvet blazer'], 'leather', 100, 350),
-      p('Shoes', ['heeled ankle boots', 'platform heeled boots', 'lace-up heeled boots'], 'leather', 80, 250),
-      p('Bag', ['chain shoulder bag', 'studded clutch'], 'leather', 40, 200),
-      p('Accessory', ['choker necklace', 'layered necklaces', 'stacked rings'], 'metal', 15, 100),
+      p('Main piece', ['velvet slip dress', 'lace-trim satin slip dress', 'velvet midi dress', 'lace midi dress', 'black slip dress', 'mesh layered dress', 'long-sleeve mini dress'], 'accent', 90, 300),
+      p('Legwear', ['sheer black tights', 'black fishnet tights', 'opaque black tights'], 'second', 10, 40),
+      p('Layer', ['leather moto jacket', 'cropped leather jacket', 'velvet blazer', 'faux fur jacket', 'black trench coat'], 'leather', 100, 350),
+      p('Shoes', ['heeled ankle boots', 'platform heeled boots', 'lace-up heeled boots', 'heeled combat boots', 'black platform boots', 'platform mary janes'], 'leather', 80, 250),
+      p('Bag', ['chain shoulder bag', 'studded clutch', 'studded purse'], 'leather', 40, 200),
+      p('Accessory', ['choker necklace', 'layered necklaces', 'stacked rings', 'black velvet choker', 'black lace choker', 'cross necklace', 'black lace gloves'], 'metal', 15, 100),
     ] },
     { id: 'evt-grunge-suit', styles: ['grunge'], pieces: [
       p('Main piece', ['velvet trouser suit', 'plaid trouser suit', 'oversized tuxedo suit', 'satin trouser suit'], 'base', 150, 450),
-      p('Top', ['lace-trim camisole', 'silk camisole', 'velvet camisole'], 'accent', 40, 130),
+      p('Top', ['lace-trim camisole', 'silk camisole', 'velvet camisole', 'corset top'], 'accent', 40, 130),
       p('Shoes', ['heeled ankle boots', 'platform heeled boots', 'lace-up heeled boots'], 'leather', 80, 250),
       p('Bag', ['chain shoulder bag', 'studded clutch'], 'leather', 40, 200),
-      p('Accessory', ['choker necklace', 'stacked rings', 'layered necklaces'], 'metal', 15, 100),
+      p('Accessory', ['choker necklace', 'stacked rings', 'layered necklaces', 'black velvet choker', 'cross necklace'], 'metal', 15, 100),
     ] },
     { id: 'evt-athleisure', styles: ['athleisure', 'minimalist'], pieces: [
       p('Main piece', ['ribbed knit maxi dress', 'knit column gown', 'halter knit maxi dress', 'one-shoulder jersey gown'], 'accent', 90, 300),
@@ -578,11 +640,30 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Shoes', ['combat boots', 'canvas high-tops', 'platform sneakers'], 'leather', 50, 180),
       p('Bag', ['crossbody bag', 'canvas tote'], 'leather', 25, 100),
     ] },
-    { id: 'wkd-grunge-slip', styles: ['grunge'], pieces: [
-      p('Main piece', ['satin slip dress', 'plaid mini dress', 'knit midi dress', 'babydoll dress'], 'base', 30, 110),
-      p('Layer', ['oversized flannel shirt', 'chunky cardigan', 'leather jacket', 'oversized denim jacket'], 'accent', 40, 160),
-      p('Shoes', ['combat boots', 'chunky lug boots', 'platform boots'], 'leather', 60, 180),
-      p('Bag', ['crossbody bag', 'studded shoulder bag', 'canvas tote'], 'leather', 25, 100),
+    { id: 'wkd-grunge-dress', styles: ['grunge'], pieces: [
+      p('Main piece', ['floral mini dress', 'plaid mini dress', 'knit midi dress', 'babydoll dress', 'black babydoll dress', 'oversized t-shirt dress', 'long-sleeve mini dress', 'distressed knit sweater dress'], 'base', 30, 110),
+      p('Legwear', ['black fishnet tights', 'ripped black tights', 'striped tights', 'plaid tights', 'slouchy socks', 'knee-high socks', 'leg warmers', 'sheer black tights', 'patterned ankle socks'], 'second', 8, 30),
+      p('Layer', ['oversized flannel shirt', 'chunky cardigan', 'leather jacket', 'oversized denim jacket', 'faux leather jacket', 'oversized zip-up hoodie'], 'accent', 40, 160),
+      p('Shoes', ['combat boots', 'chunky lug boots', 'platform boots', 'black canvas high-tops', 'platform mary janes'], 'leather', 60, 180),
+      p('Bag', ['crossbody bag', 'studded shoulder bag', 'canvas tote', 'patch-covered backpack', 'slouchy hobo bag'], 'leather', 25, 100),
+      p('Accessory', ['black beanie', 'striped beanie', 'black velvet choker', 'chain necklace', 'butterfly hair clips', 'safety-pin hair clips', 'black arm warmers'], 'metal', 10, 50),
+    ] },
+    { id: 'wkd-grunge-flannel', styles: ['grunge'], pieces: [
+      p('Top', ['oversized band tee', 'thermal long-sleeve', 'black tank top', 'faded black tee', 'long-sleeve graphic tee', 'ribbed tank top'], 'second', 15, 50),
+      p('Bottom', ['baggy black jeans', 'baggy cargo jeans', 'wide-leg jeans', 'low-rise jeans', 'flared jeans', 'black parachute pants', 'distressed denim shorts', 'corduroy pants'], 'base', 30, 110),
+      p('Legwear', ['striped crew socks', 'slouchy socks', 'black fishnet tights', 'knee-high socks'], 'second', 5, 25),
+      p('Layer', ['plaid flannel shirt', 'plaid flannel jacket', 'oversized zip-up hoodie', 'oversized cardigan', 'vintage windbreaker', 'oversized denim jacket', 'plaid flannel shirt tied around the waist'], 'accent', 30, 140),
+      p('Shoes', ['black canvas high-tops', 'checkerboard slip-on sneakers', 'skate shoes', 'worn-in canvas sneakers', 'combat boots'], 'leather', 40, 150),
+      p('Bag', ['canvas messenger bag', 'patch-covered backpack', 'distressed backpack', 'crossbody bag'], 'leather', 25, 100),
+      p('Accessory', ['slouchy beanie', 'black beanie', 'striped beanie', 'bucket hat', 'trucker hat', 'black bandana', 'bandana', 'wallet chain'], 'second', 10, 40),
+    ] },
+    { id: 'wkd-grunge-lounge', styles: ['grunge'], pieces: [
+      p('Top', ['oversized band sweatshirt', 'cropped hoodie', 'thermal long-sleeve', 'oversized band tee', 'ripped sweater'], 'second', 20, 70),
+      p('Bottom', ['plaid pajama pants', 'striped pajama pants', 'black leggings', 'baggy black jeans'], 'base', 25, 80),
+      p('Layer', ['oversized cardigan', 'oversized zip-up hoodie', 'plaid flannel shirt'], 'accent', 30, 120),
+      p('Shoes', ['black canvas high-tops', 'worn-in canvas sneakers', 'black platform sneakers', 'skate shoes'], 'leather', 40, 150),
+      p('Bag', ['canvas tote', 'plaid tote bag', 'distressed backpack'], 'leather', 20, 80),
+      p('Accessory', ['black claw clip', 'plaid scrunchie', 'plaid headband', 'slouchy beanie', 'black beanie'], 'second', 5, 30),
     ] },
     { id: 'wkd-athleisure', styles: ['athleisure', 'streetwear'], pieces: [
       p('Top', ['cropped sweatshirt', 'fitted tee', 'oversized hoodie', 'quarter-zip pullover'], 'accent', 30, 90),

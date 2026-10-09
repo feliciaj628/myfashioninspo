@@ -1,13 +1,20 @@
-import { useEffect, useState } from 'react';
-import { MODEL_SIZES, type ModelSize, type Outfit } from '../types';
-import { OCCASIONS, STYLES } from '../styleData';
-import { lensUrl, outfitImagePublicUrl, outfitImageUrl } from '../catalog';
+import { useEffect, useMemo, useState } from 'react';
+import type { ModelSize, Outfit } from '../types.js';
+import { OCCASIONS, STYLES } from '../styleData.js';
+import { imageRequestFor } from '../outfitImage.js';
+import { DailyLimitError, lensUrl, outfitImageLink } from '../imageClient.js';
 import { ReportImage } from './ReportImage';
 
-/** Flux/z-image renders can take 30s+; give up after this long. */
-const IMAGE_TIMEOUT_MS = 60000;
+/** Renders take 10-40s; give up after this long */
+const IMAGE_TIMEOUT_MS = 60_000;
 
-type ImageStatus = 'loading' | 'loaded' | 'error' | 'timeout';
+/** loading: asking for the signed link · rendering: the <img> is loading it (hidden) ·
+ * limit: no images left (see DailyLimitError), with the server's message */
+type ImageState =
+  | { status: 'loading' }
+  | { status: 'rendering' | 'loaded'; src: string }
+  | { status: 'error' | 'timeout' }
+  | { status: 'limit'; message: string; limit: DailyLimitError['limit'] };
 
 /** "navy soft viscose wide boat neckline blouse with bell sleeves" */
 function describe(item: Outfit['items'][number]): string {
@@ -21,24 +28,36 @@ function describe(item: Outfit['items'][number]): string {
     .join(' ');
 }
 
-export function OutfitCard({ outfit, modelSize }: { outfit: Outfit; modelSize: ModelSize }) {
+/** `onBuy` is set when the site sells image packs; `onImageUsed` lets the header refresh the
+ * images-left count after a new image loads. */
+export function OutfitCard({ outfit, modelSize, onBuy, onImageUsed }: { outfit: Outfit; modelSize: ModelSize; onBuy?: () => void; onImageUsed?: () => void }) {
   const rules = outfit.notes;
-  const imgUrl = outfitImageUrl({ ...outfit, modelSize });
-  const [status, setStatus] = useState<ImageStatus>('loading');
+  const request = useMemo(() => imageRequestFor(outfit, modelSize), [outfit, modelSize]);
+  const [image, setImage] = useState<ImageState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [lastUrl, setLastUrl] = useState(imgUrl);
 
-  if (lastUrl !== imgUrl) {
-    setLastUrl(imgUrl);
-    setStatus('loading');
-  }
-
+  // Get the signed link; the <img> below then loads it and reports when it's done
   useEffect(() => {
-    if (status !== 'loading') return;
-    const timeout = setTimeout(() => setStatus('timeout'), IMAGE_TIMEOUT_MS);
-    return () => clearTimeout(timeout);
-  }, [status, imgUrl, attempt]);
+    let live = true;
+    setImage({ status: 'loading' });
+    outfitImageLink(request).then(
+      (src) => live && setImage({ status: 'rendering', src }),
+      (e) => live && setImage(e instanceof DailyLimitError ? { status: 'limit', message: e.message, limit: e.limit } : { status: 'error' }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [request, attempt]);
 
+  // Renders take 10-40s; give up after a minute
+  const pending = image.status === 'loading' || image.status === 'rendering';
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setImage({ status: 'timeout' }), IMAGE_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [pending, request, attempt]);
+
+  const status = image.status;
   const failed = status === 'error' || status === 'timeout';
   const occasion = OCCASIONS.find((o) => o.id === outfit.occasion)?.label;
 
@@ -51,12 +70,31 @@ export function OutfitCard({ outfit, modelSize }: { outfit: Outfit; modelSize: M
       </header>
 
       <div className="outfit-body">
-        <figure className="image-frame" aria-busy={status === 'loading'}>
-          {status === 'loading' && (
+        <figure className="image-frame" aria-busy={pending}>
+          {pending && (
             <div className="image-placeholder">
               <span className="spinner" aria-hidden="true" />
               <span>Generating image…</span>
               <span className="muted">This can take up to a minute.</span>
+            </div>
+          )}
+          {image.status === 'limit' && (
+            <div className="image-placeholder" role="status">
+              <strong>{image.limit === 'unavailable' ? 'Images are paused' : 'No free images left today'}</strong>
+              <span>{image.message}</span>
+              {/* Bought images work even after the free ones (or the site's daily share) run out */}
+              {onBuy && image.limit !== 'unavailable' && (
+                <>
+                  <span>Buy a pack to keep going now, or come back tomorrow for more free images.</span>
+                  <button type="button" className="primary" onClick={onBuy}>
+                    Buy images
+                  </button>
+                </>
+              )}
+              <button type="button" className="link-button" onClick={() => setAttempt((a) => a + 1)}>
+                Try again
+              </button>
+              <span className="muted">You can still generate outfits; the pieces and styling rules always show.</span>
             </div>
           )}
           {failed && (
@@ -65,47 +103,46 @@ export function OutfitCard({ outfit, modelSize }: { outfit: Outfit; modelSize: M
               <span>
                 {status === 'timeout' ? 'The image generator took longer than a minute.' : 'The image generator returned an error.'}
               </span>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => {
-                  setAttempt((a) => a + 1);
-                  setStatus('loading');
-                }}
-              >
+              <button type="button" className="secondary" onClick={() => setAttempt((a) => a + 1)}>
                 Try again
               </button>
             </div>
           )}
-          {!failed && (
+          {(image.status === 'rendering' || image.status === 'loaded') && (
             <img
-              key={`${imgUrl}#${attempt}`}
-              src={imgUrl}
+              // A fresh element per attempt, so "Try again" re-requests instead of reusing the failure
+              key={`${image.src}#${attempt}`}
+              src={image.src}
               alt={`AI-generated photo of the outfit: ${outfit.items.map((i) => i.label).join(', ')}`}
               decoding="async"
-              onLoad={() => setStatus('loaded')}
-              onError={() => setStatus('error')}
-              hidden={status !== 'loaded'}
+              hidden={image.status !== 'loaded'}
+              onLoad={() => {
+                setImage((s) => (s.status === 'rendering' ? { status: 'loaded', src: s.src } : s));
+                onImageUsed?.();
+              }}
+              onError={() => setImage((s) => (s.status === 'rendering' ? { status: 'error' } : s))}
             />
           )}
-          {status === 'loaded' && (
+          {image.status === 'loaded' && (
             <figcaption>
               <span>
-                AI-generated ·{' '}
-                <a href={lensUrl(outfitImagePublicUrl(imgUrl))} target="_blank" rel="noreferrer">
-                  Find similar on Google Lens
-                </a>
+                AI-generated
+                {lensUrl(image.src) && (
+                  <>
+                    {' · '}
+                    <a href={lensUrl(image.src)!} target="_blank" rel="noreferrer">
+                      Find similar on Google Lens
+                    </a>
+                  </>
+                )}
               </span>
-              {/* Keyed by image, so a new look or model size starts with a fresh, closed form */}
+              {/* Keyed by look and model size, so a new image starts with a fresh, closed form */}
               <ReportImage
-                key={imgUrl}
+                key={`${outfit.id}-${modelSize}`}
                 report={{
                   outfitName: outfit.name,
-                  occasion: occasion ?? outfit.occasion,
                   aesthetic: STYLES.find((s) => s.id === outfit.style)?.label ?? null,
-                  modelSize: MODEL_SIZES.find(([id]) => id === modelSize)?.[1] ?? modelSize,
-                  pieces: outfit.items.map((i) => `${i.slot}: ${i.ownColor ? '' : `${i.color.name} `}${describe(i)}`),
-                  imagePath: imgUrl,
+                  image: request,
                 }}
               />
             </figcaption>

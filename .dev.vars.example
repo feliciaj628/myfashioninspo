@@ -1,0 +1,29 @@
+# Local secrets for the Worker (npm run dev). Copy to .dev.vars and fill in. Never committed.
+# On the deployed site these are set with `npx wrangler secret put NAME` instead.
+
+# Required for AI outfit photos
+POLLINATIONS_KEY=sk_...
+IMAGE_LINK_SECRET=<any long random string>
+
+# Daily limits + accounts + credits (Upstash Redis REST). Leave empty locally to turn limits off.
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+
+# Optional: free images per visitor / per site per day (defaults 15 / 200)
+DAILY_IMAGE_LIMIT_PER_VISITOR=
+DAILY_IMAGE_LIMIT_SITE=
+
+# Optional: comma-separated account emails with unlimited images (your own, for testing)
+UNLIMITED_IMAGE_EMAILS=
+
+# Sign-in code emails (Resend). Leave empty locally: codes print to the dev console instead.
+RESEND_API_KEY=
+EMAIL_FROM=My Fashion Inspo <login@myfashioninspo.com>
+
+# Image packs (Stripe test keys while developing)
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+
+# "Report a problem" → GitHub issues
+GITHUB_TOKEN=
+GITHUB_REPO=owner/repo
