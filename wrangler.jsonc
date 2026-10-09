@@ -10,6 +10,12 @@
     "run_worker_first": ["/api/*"],
     "binding": "ASSETS",
   },
+  // The site's domains. Cloudflare creates their DNS records and HTTPS certificates on deploy; any
+  // existing A/AAAA/CNAME record for these names must be deleted in the dashboard first.
+  "routes": [
+    { "pattern": "myfashioninspo.com", "custom_domain": true },
+    { "pattern": "www.myfashioninspo.com", "custom_domain": true },
+  ],
   // Non-secret settings. Secrets (keys, tokens) are set with `wrangler secret put NAME` or in the
   // dashboard, and locally in .dev.vars; see README → Deploy.
   "vars": {

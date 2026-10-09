@@ -61,8 +61,8 @@ The site and its API are one Worker. Everything is free until you sell images, a
 
 1. **Install + log in:** `npm install` then `npx wrangler login` (opens a browser to your Cloudflare account — create one free at cloudflare.com if needed).
 2. **Set secrets:** `npx wrangler secret put POLLINATIONS_KEY` (paste the Pollinations key), `npx wrangler secret put IMAGE_LINK_SECRET` (any long random string).
-3. **Deploy:** `npm run deploy`. The site is live at `https://myfashioninspo.workers.dev` (the name in `wrangler.jsonc`). `wrangler.jsonc` serves every non-`/api/` path from `dist/` (the built React app) with single-page-app fallback, and routes `/api/*` to the Worker first.
-4. **DNS (your domain):** Cloudflare dashboard → Workers & Pages → `myfashioninspo` → Settings → Domains & Routes → Add a custom domain → `myfashioninspo.com` (and `www.myfashioninspo.com`). If the domain's DNS is already on Cloudflare it's instant; otherwise add the nameservers Cloudflare gives you at your registrar.
+3. **Domain:** `routes` in `wrangler.jsonc` attaches `myfashioninspo.com` and `www.myfashioninspo.com` to the Worker; on deploy Cloudflare creates their DNS records and HTTPS certificates. The domain's DNS is on Cloudflare, so this needs no registrar change, but any existing A, AAAA or CNAME record for either name (e.g. left over from Vercel) must be deleted first: Cloudflare dashboard → `myfashioninspo.com` → DNS → Records.
+4. **Deploy:** `npm run deploy`. `wrangler.jsonc` serves every non-`/api/` path from `dist/` (the built React app) with single-page-app fallback, and routes `/api/*` to the Worker first.
 
 ### Daily limits (Upstash Redis)
 
