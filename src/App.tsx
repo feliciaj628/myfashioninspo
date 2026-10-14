@@ -166,7 +166,7 @@ export default function App() {
               </div>
             </div>
             <button type="button" className="primary" onClick={handleGenerate}>
-              {outfits ? 'Generate another' : 'Generate outfit'}
+              Generate outfit
             </button>
           </div>
 
