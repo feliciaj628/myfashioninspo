@@ -33,3 +33,6 @@ dist-ssr
 
 # Wrangler local state (dev database, cache)
 .wrangler
+
+# Image model comparisons (scripts/compare-models.ts)
+compare-out

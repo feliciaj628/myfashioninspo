@@ -1,5 +1,6 @@
-// Paid image credits on an account. Packs bought through Stripe add credits; each image past the
-// free daily allowance takes one (see quota.ts). Credits don't expire.
+// Image credits on an account: the free images a new account starts with (see auth.ts) plus packs
+// bought through Stripe. Each image past the free daily allowance takes one (see quota.ts).
+// Credits don't expire.
 
 import type { Redis } from './redis.js';
 

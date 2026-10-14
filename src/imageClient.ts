@@ -1,7 +1,7 @@
 // Browser side of /api/outfit-image. The outfit's pieces are POSTed once to get a signed image
 // link; the link is a plain URL the <img> tag loads, so the browser and Cloudflare's edge cache the
-// picture and Google Lens can open it. Links are kept for the session, so switching model size
-// back and forth reuses them instead of asking again.
+// picture. Links are kept for the session, so switching model size back and forth reuses them
+// instead of asking again.
 
 import type { ImageRequest } from './outfitImage.js';
 
@@ -10,9 +10,10 @@ const KEEP = 12;
 const links = new Map<string, Promise<string>>();
 
 /** No images left: today's free ones are used up and there are no bought ones (`free`), the
- * site's daily cap is hit (`site`), or limits can't be checked right now (`unavailable`). */
+ * site's daily cap is hit (`site`), the site gives no free images and there are no bought ones
+ * (`paid-only`), or limits can't be checked right now (`unavailable`). */
 export class DailyLimitError extends Error {
-  readonly limit: 'free' | 'site' | 'unavailable';
+  readonly limit: 'free' | 'site' | 'paid-only' | 'unavailable';
   constructor(message: string, limit: DailyLimitError['limit']) {
     super(message);
     this.limit = limit;
@@ -42,11 +43,4 @@ export function outfitImageLink(request: ImageRequest): Promise<string> {
     if (links.size > KEEP) links.delete(links.keys().next().value!);
   }
   return pending;
-}
-
-/** Google Lens "find similar" for a rendered image. Lens fetches the image from the public site,
- * so on localhost (which Lens can't reach) there's no link. */
-export function lensUrl(imagePath: string): string | null {
-  if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) return null;
-  return `https://lens.google.com/upload?url=${encodeURIComponent(new URL(imagePath, location.origin).href)}`;
 }

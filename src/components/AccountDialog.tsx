@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { sendCode, startCheckout, verifyCode, type Me } from '../account.js';
-import { formatPrice, IMAGE_PACKS } from '../packs.js';
+import { formatPrice, IMAGE_PACKS, SIGNUP_FREE_IMAGES } from '../packs.js';
 
 /** What the dialog is for: signing in, or buying images (which signs in first if needed). */
 export type DialogPurpose = 'sign-in' | 'buy';
@@ -79,7 +79,7 @@ export function AccountDialog({ me, purpose, onClose, onSignedIn }: { me: Me; pu
           <p className="muted">
             {purpose === 'buy'
               ? 'Images you buy are saved to your account, so they work on any device.'
-              : "We'll email you a 6-digit code. No password needed; your first sign-in creates the account."}
+              : `We'll email you a 6-digit code. No password needed; your first sign-in creates the account, with ${SIGNUP_FREE_IMAGES} free images to start.`}
           </p>
           <label className="field">
             <span>Email</span>
@@ -141,7 +141,7 @@ export function AccountDialog({ me, purpose, onClose, onSignedIn }: { me: Me; pu
         <div>
           <p className="muted">
             {me.user ? <>Signed in as {me.user.email}. </> : null}
-            Bought images never expire and are used only after the free daily ones. Payment is handled by Stripe.
+            {me.allowance?.freePerDay ? 'Bought images never expire and are used only after the free daily ones.' : 'Bought images never expire.'} Payment is handled by Stripe.
           </p>
           <ul className="packs">
             {IMAGE_PACKS.map((p) => (

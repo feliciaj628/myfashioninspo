@@ -14,6 +14,8 @@ export interface Env {
   DAILY_IMAGE_LIMIT_SITE?: string;
   /** Comma-separated account emails with no image limits (the owner's, for testing) */
   UNLIMITED_IMAGE_EMAILS?: string;
+  /** Comma-separated account emails allowed to use the private /rate page */
+  RATER_EMAILS?: string;
   /** Sign-in code emails (Resend) */
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
@@ -31,6 +33,11 @@ export type SecretName = Exclude<keyof Env, 'ASSETS'>;
 
 /** A trimmed setting, or null when it's missing or blank. */
 export const setting = (env: Env, name: SecretName): string | null => env[name]?.trim() || null;
+
+/** True when `email` is on a comma-separated list setting (UNLIMITED_IMAGE_EMAILS, RATER_EMAILS).
+ * Compared trimmed and lowercased, since a list pasted into the dashboard keeps stray spaces. */
+export const onEmailList = (env: Env, name: 'UNLIMITED_IMAGE_EMAILS' | 'RATER_EMAILS', email: string | undefined): boolean =>
+  !!email && !!setting(env, name)?.split(',').some((e) => e.trim().toLowerCase() === email.toLowerCase());
 
 /** True on the deployed site, where a missing setting is a mistake to fail closed on; false on a
  * local dev server, where features that need it are simply off. */

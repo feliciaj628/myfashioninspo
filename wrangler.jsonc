@@ -20,7 +20,8 @@
   // dashboard, and locally in .dev.vars; see README → Deploy.
   "vars": {
     "ENVIRONMENT": "production",
-    "EMAIL_FROM": "My Fashion Inspo <login@myfashioninspo.com>",
+    "EMAIL_FROM": "MyFashionInspo <login@myfashioninspo.com>",
+    "GITHUB_REPO": "feliciaj628/myfashioninspo",
   },
   "observability": { "enabled": true },
 }

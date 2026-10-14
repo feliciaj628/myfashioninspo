@@ -3,17 +3,22 @@ import { LEGACY_STYLE_IDS, OCCASIONS, STYLES } from './styleData.js';
 
 const PROFILE_KEY = 'sg-profile';
 
-function load<T>(key: string, fallback: T): T {
+function load(key: string): unknown {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+    return raw ? JSON.parse(raw) : null;
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-export function loadProfile(): Profile {
-  const loaded = load(PROFILE_KEY, EMPTY_PROFILE);
+/** The profile saved in this browser. */
+export const loadProfile = (): Profile => migrateProfile(load(PROFILE_KEY));
+
+/** Brings a saved profile (this browser's, or the account's from /api/profile) up to the current
+ * shape; anything that isn't an object becomes the empty profile. */
+export function migrateProfile(saved: unknown): Profile {
+  const loaded = { ...EMPTY_PROFILE, ...(saved && typeof saved === 'object' ? saved : {}) };
   // Migration: if old profile had bodyMatrix as array, it was never meaningfully set
   if (Array.isArray((loaded as Profile).bodyMatrix)) {
     (loaded as Profile).bodyMatrix = '';

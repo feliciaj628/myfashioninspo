@@ -2,7 +2,7 @@
 //   1. the free daily allowance — per connection (IP address, stored only as a keyed hash; IPv6
 //      grouped by /64, since one connection can rotate inside it) and, for signed-in users, per
 //      account too, so neither signing out nor switching networks starts a fresh allowance.
-//   2. paid image credits on the signed-in account, from image packs (see credits.ts).
+//   2. image credits on the signed-in account: its sign-up images and packs (see credits.ts).
 // The whole site also has a daily cap on free images, so nobody can drain the budget. Paid
 // credits are outside that cap: the buyer has already paid for them. Counts reset at midnight UTC.
 // Accounts listed in UNLIMITED_IMAGE_EMAILS (the owner's, for testing) skip all of this: their
@@ -11,7 +11,7 @@
 import { createHmac } from 'node:crypto';
 import type { User } from './auth.js';
 import { creditKey } from './credits.js';
-import { clientIp, isProduction, setting, type Env } from './env.js';
+import { clientIp, isProduction, onEmailList, type Env } from './env.js';
 import { redis } from './redis.js';
 
 /** Defaults; override with DAILY_IMAGE_LIMIT_PER_VISITOR / DAILY_IMAGE_LIMIT_SITE */
@@ -20,8 +20,9 @@ const DEFAULT_LIMITS = { visitor: 15, site: 200 };
 const KEY_TTL_SECONDS = 2 * 24 * 60 * 60;
 
 /** `free`: today's free images are used up and there are no credits · `site`: the site's free
- * cap is hit and there are no credits · `unavailable`: limits can't be checked */
-export type QuotaBlock = 'free' | 'site' | 'unavailable';
+ * cap is hit and there are no credits · `paid-only`: the site gives no free images
+ * (DAILY_IMAGE_LIMIT_PER_VISITOR=0) and there are no credits · `unavailable`: limits can't be checked */
+export type QuotaBlock = 'free' | 'site' | 'paid-only' | 'unavailable';
 
 /** What the visitor has left; sent to the browser for the header and the buy prompt. */
 export interface Allowance {
@@ -35,6 +36,7 @@ export interface Allowance {
 export const QUOTA_MESSAGES: Record<QuotaBlock, string> = {
   free: "You've used today's free images.",
   site: "The site has used today's free images.",
+  'paid-only': 'Buy a pack to see this look. Bought images never expire.',
   unavailable: 'Images are paused right now. Please try again later.',
 };
 
@@ -48,9 +50,7 @@ function limits(env: Env) {
 
 /** True for a signed-in account listed in UNLIMITED_IMAGE_EMAILS (comma-separated). */
 function isUnlimited(env: Env, user: User | null): boolean {
-  if (!user) return false;
-  const list = setting(env, 'UNLIMITED_IMAGE_EMAILS');
-  return !!list && list.split(',').some((e) => e.trim().toLowerCase() === user.email);
+  return onEmailList(env, 'UNLIMITED_IMAGE_EMAILS', user?.email);
 }
 
 /** The visitor's address, IPv6 trimmed to its /64 network. */
@@ -99,6 +99,7 @@ export async function quotaBlock(env: Env, request: Request, secret: string, use
   const a = await allowance(env, request, secret, user);
   if (!a) return 'unavailable';
   if (a.unlimited || a.freeLeft > 0 || a.credits > 0) return null;
+  if (a.freePerDay === 0) return 'paid-only';
   const db = redis(env);
   const site = db ? Number((await db.command('GET', keys(request, secret, user?.id ?? null).site).catch(() => 0)) ?? 0) : 0;
   return site >= limits(env).site ? 'site' : 'free';

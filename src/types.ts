@@ -15,12 +15,15 @@ export interface StyleOption {
   /** garment-name words this option steers away from — a demotion, not a hard ban */
   avoidGarments?: RegExp;
 }
-export type ModelSize = 'thin' | 'midsize' | 'plus';
+export type ModelSize = 'thin' | 'midsize' | 'plus' | 'extended';
 
+/** Picker order, smallest first. The picker shows only body icons (named "Size 1"–"Size 4" for
+ * screen readers) so nobody is labeled; these names appear in internal image reports only. */
 export const MODEL_SIZES: readonly (readonly [ModelSize, string])[] = [
   ['thin', 'Thin'],
   ['midsize', 'Midsize'],
   ['plus', 'Plus size'],
+  ['extended', 'Extended plus size'],
 ];
 
 export interface Profile {
@@ -73,6 +76,8 @@ export interface Outfit {
   items: ItemSpec[];
   /** aesthetic id this look focused on (one per look when several are picked); null if none picked */
   style: string | null;
+  /** primary Kibbe type id; the photo's model is drawn with that type's frame. null if none picked */
+  kibbe: string | null;
   /** styling rules that shaped this look, shown on the card */
   notes: string[];
   /** the user's dislikes when this look was generated; the image prompt uses the same list

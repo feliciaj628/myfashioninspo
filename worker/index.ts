@@ -6,6 +6,8 @@ import { getMe, postSendCode, postSignOut, postVerify } from './routes/account.j
 import { postCheckout, postCheckoutConfirm, postStripeWebhook } from './routes/billing.js';
 import { getOutfitImage, postOutfitImage } from './routes/outfitImage.js';
 import { postReportImage } from './routes/reportImage.js';
+import { getProfile, postProfile } from './routes/profile.js';
+import { getRatings, postRating, postUndoRating } from './routes/ratings.js';
 
 type Handler = (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>;
 
@@ -16,9 +18,12 @@ const ROUTES: Record<string, Partial<Record<'GET' | 'POST', Handler>>> = {
   '/api/auth/verify': { POST: postVerify },
   '/api/auth/sign-out': { POST: postSignOut },
   '/api/me': { GET: getMe },
+  '/api/profile': { GET: getProfile, POST: postProfile },
   '/api/checkout': { POST: postCheckout },
   '/api/checkout/confirm': { POST: postCheckoutConfirm },
   '/api/stripe-webhook': { POST: postStripeWebhook },
+  '/api/ratings': { GET: getRatings, POST: postRating },
+  '/api/ratings/undo': { POST: postUndoRating },
 };
 
 export default {

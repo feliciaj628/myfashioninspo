@@ -22,6 +22,8 @@ export interface ImageRequest {
   outfitId: string;
   occasion: string;
   modelSize: ModelSize;
+  /** primary Kibbe type id: sets the model's frame (height, bone structure, curves); null = none */
+  kibbe: string | null;
   pieces: ImagePiece[];
   /** the user's dislikes, kept out of the backdrop and mood words */
   dislikes: string[];
@@ -76,6 +78,9 @@ export function parseImageRequest(body: unknown): ImageRequest | string {
   if (typeof b.outfitId !== 'string' || !/^outfit-\d{1,12}-\d{1,3}$/.test(b.outfitId)) return 'Invalid outfit id';
   if (!OCCASIONS.some((o) => o.id === b.occasion)) return 'Invalid occasion';
   if (!MODEL_SIZES.some(([id]) => id === b.modelSize)) return 'Invalid model size';
+  // Links signed before Kibbe was sent have no `kibbe`; they keep rendering as they did
+  const kibbe = b.kibbe ?? null;
+  if (kibbe !== null && !KIBBE.some((k) => k.id === kibbe)) return 'Invalid Kibbe type';
   // Dislikes only ever remove words from the prompt, so any short phrase is safe
   const dislikes = list(b.dislikes, LIMITS.dislikes, LIMITS.phrase);
   if (!dislikes || dislikes.some((d) => !d)) return 'Invalid dislikes';
@@ -107,7 +112,7 @@ export function parseImageRequest(body: unknown): ImageRequest | string {
     pieces.push({ slot: p.slot, label, color, ownColor: p.ownColor, liked: p.liked, fabric, cut: cut as string[], vibe: vibe as string[] });
   }
   if (new Set(pieces.map((p) => p.slot)).size !== pieces.length) return 'Duplicate piece slot';
-  return { outfitId: b.outfitId, occasion: b.occasion as string, modelSize: b.modelSize as ModelSize, pieces, dislikes: dislikes as string[] };
+  return { outfitId: b.outfitId, occasion: b.occasion as string, modelSize: b.modelSize as ModelSize, kibbe: kibbe as string | null, pieces, dislikes: dislikes as string[] };
 }
 
 /** The request body for one look, as the card sends it. */
@@ -116,6 +121,7 @@ export function imageRequestFor(outfit: Outfit, modelSize: ModelSize): ImageRequ
     outfitId: outfit.id,
     occasion: outfit.occasion,
     modelSize,
+    kibbe: outfit.kibbe,
     dislikes: outfit.dislikes,
     pieces: outfit.items.map((i) => {
       // Mood words: the query words that aren't part of the piece's own description

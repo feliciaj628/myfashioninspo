@@ -6,7 +6,7 @@
 
 import { createSignInCode, currentUser, endSession, normalizeEmail, sessionCookie, verifySignInCode } from '../auth.js';
 import { sendSignInCode } from '../email.js';
-import { setting, type Env } from '../env.js';
+import { onEmailList, setting, type Env } from '../env.js';
 import { allowance } from '../quota.js';
 import { redis } from '../redis.js';
 
@@ -54,7 +54,6 @@ export async function postSignOut(request: Request, env: Env): Promise<Response>
 export async function getMe(request: Request, env: Env): Promise<Response> {
   const secret = setting(env, 'IMAGE_LINK_SECRET');
   const db = redis(env);
-  console.log('[debug] env keys present:', Object.keys(env).filter((k) => /UPSTASH|IMAGE_LINK|POLLINATIONS|RESEND|STRIPE|GITHUB|EMAIL|ENVIRONMENT/.test(k)).join(','));
   const user = await currentUser(db, request);
   const a = secret ? await allowance(env, request, secret, user) : null;
   return Response.json(
@@ -64,6 +63,8 @@ export async function getMe(request: Request, env: Env): Promise<Response> {
       // Whether the site can take sign-ins and sell packs, so the page can hide what isn't set up
       accounts: !!db,
       payments: !!db && !!setting(env, 'STRIPE_SECRET_KEY') && !!setting(env, 'STRIPE_WEBHOOK_SECRET'),
+      // On RATER_EMAILS: the header links to the private /rate page
+      rater: onEmailList(env, 'RATER_EMAILS', user?.email),
     },
     { headers: { 'cache-control': 'no-store' } },
   );

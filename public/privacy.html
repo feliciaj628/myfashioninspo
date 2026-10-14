@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Mulish:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <title>Privacy | My Fashion Inspo</title>
+    <title>Privacy | MyFashionInspo</title>
     <style>
       body { font-family: 'Mulish', -apple-system, sans-serif; color: #1b2430; background: #f4f7fa; margin: 0; padding: 2rem 1.5rem 4rem; line-height: 1.65; }
       main { max-width: 46rem; margin: 0 auto; background: #fff; border-radius: 12px; padding: 2.5rem 2.75rem; }
@@ -28,9 +28,10 @@
 
       <h2>What we collect and why</h2>
       <ul>
-        <li><strong>Style profile</strong> — your color season, Kibbe type, essence, body shape and
-        occasion. Stored <em>only in your browser</em> (localStorage). It's never sent to our servers
-        except as the outfit description that asks the image generator for a picture.</li>
+        <li><strong>Style profile</strong> — your color season, Kibbe type, essence, body shape,
+        aesthetics, likes and dislikes, and occasion. Stored in your browser (localStorage) and, when
+        you're signed in, with your account so it follows you to other devices. Otherwise it's only
+        sent as the outfit description that asks the image generator for a picture.</li>
         <li><strong>Email address</strong> — only if you sign in or buy images. Used to send your
         sign-in code, keep your account, and attach bought images to it.</li>
         <li><strong>Connection address (IP)</strong> — a keyed hash of it, used to enforce the free
@@ -39,6 +40,9 @@
         <li><strong>Session cookie</strong> — a random token in an HttpOnly cookie so you stay signed
         in. Not readable by the page's own scripts.</li>
         <li><strong>Sign-in codes</strong> — only a hash of each 6-digit code, kept 10 minutes.</li>
+        <li><strong>Outfit ratings</strong> — only for accounts invited to rate outfits. Each rating
+        (the outfit's pieces, the style profile it was built for, and the answer) is stored with the
+        account and used to improve how outfits are put together.</li>
       </ul>
 
       <h2>What we don't do</h2>
@@ -52,7 +56,7 @@
       <table>
         <tr><th>Service</th><th>Used for</th><th>Data sent</th></tr>
         <tr><td>Cloudflare</td><td>Hosting &amp; the site's API</td><td>Request data to serve the site</td></tr>
-        <tr><td>Upstash</td><td>Daily limits, accounts, credits</td><td>Hashed IP, hashed codes, user id, counters</td></tr>
+        <tr><td>Upstash</td><td>Daily limits, accounts, credits, style profiles, ratings</td><td>Hashed IP, hashed codes, user id, counters, signed-in style profile, outfit ratings</td></tr>
         <tr><td>Resend</td><td>Sign-in code emails</td><td>Your email address and the code</td></tr>
         <tr><td>Stripe</td><td>Payment for image packs</td><td>Email + order details; card only to Stripe</td></tr>
         <tr><td>Pollinations</td><td>Generating outfit images</td><td>The outfit description (no identity)</td></tr>
@@ -61,18 +65,19 @@
 
       <h2>Retention</h2>
       <p>Sign-in sessions last 60 days. Daily image counters expire after 24 hours. Sign-in codes
-      expire after 10 minutes. Your account (email + bought-image count) is kept while you use the
-      service; email us to delete it.</p>
+      expire after 10 minutes. Your account (email + bought-image count, your style profile, and
+      ratings if you rate outfits) is kept while you use the service; email us to delete it.</p>
 
       <h2>Your choices</h2>
-      <p>Clearing this site's data in your browser removes your style profile. To delete your account
+      <p>Clearing this site's data in your browser removes the style profile saved there; a signed-in
+      account keeps its copy until the account is deleted. To delete your account
       or ask a question, contact us by filing a report ("Report a problem" on any outfit card) or via
       the GitHub repository linked from it.</p>
 
       <h2>Changes</h2>
       <p>If we change this policy, the updated date above will change. Significant changes will be
       noted on the site.</p>
-      <p><a href="/">Back to My Fashion Inspo</a>.</p>
+      <p><a href="/">Back to MyFashionInspo</a>.</p>
     </main>
   </body>
 </html>

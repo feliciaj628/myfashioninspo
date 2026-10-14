@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MODEL_SIZES, type Profile } from './types.js';
+import { SizeIcon } from './components/SizeIcon.js';
 import { EMPTY_HISTORY, generateOutfits, remember, type GeneratedOutfits, type History } from './engine.js';
 import { OCCASIONS } from './styleData.js';
-import { loadProfile, saveProfile } from './storage.js';
-import { confirmCheckout, fetchMe, signOut, type Me } from './account.js';
+import { loadProfile, migrateProfile, saveProfile } from './storage.js';
+import { confirmCheckout, fetchMe, fetchProfile, saveAccountProfile, signOut, type Me } from './account.js';
 import { ProfilePanel } from './components/ProfilePanel';
 import { OutfitCard } from './components/OutfitCard';
-import { AccountBar } from './components/AccountBar';
+import { AccountMenu } from './components/AccountMenu';
 import { AccountDialog, type DialogPurpose } from './components/AccountDialog';
+import { RatePage } from './components/RatePage';
+
+/** The private rating page lives at /rate; the static host serves index.html for it */
+const ON_RATE_PAGE = location.pathname.replace(/\/+$/, '') === '/rate';
 
 /** Message after Stripe sends the buyer back */
 type CheckoutNotice = { kind: 'done' | 'pending' | 'cancelled'; images?: number } | null;
@@ -20,6 +25,11 @@ export default function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [dialog, setDialog] = useState<DialogPurpose | null>(null);
   const [notice, setNotice] = useState<CheckoutNotice>(null);
+  // Email of the signed-in account whose saved profile has been loaded; from then on, profile
+  // changes save to that account too. Until then nothing is sent, so an unloaded account profile
+  // can't be overwritten by this browser's.
+  const [syncedFor, setSyncedFor] = useState<string | null>(null);
+  const email = me?.user?.email ?? null;
 
   const refreshMe = useCallback(async () => {
     const next = await fetchMe();
@@ -43,6 +53,33 @@ export default function App() {
     })();
   }, [refreshMe]);
 
+  // On sign-in: the account's saved profile replaces this browser's. An account without one yet
+  // keeps this browser's, which the effect below then saves to it.
+  useEffect(() => {
+    if (!email || syncedFor === email) return;
+    let cancelled = false;
+    void (async () => {
+      const saved = await fetchProfile();
+      if (cancelled || saved === undefined) return;
+      if (saved) {
+        const p = migrateProfile(saved);
+        setProfile(p);
+        saveProfile(p);
+      }
+      setSyncedFor(email);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [email, syncedFor]);
+
+  // Signed in: each change is saved to the account, batched so a burst of clicks sends one request
+  useEffect(() => {
+    if (!email || syncedFor !== email) return;
+    const timer = setTimeout(() => void saveAccountProfile(profile).catch(() => {}), 500);
+    return () => clearTimeout(timer);
+  }, [profile, email, syncedFor]);
+
   const handleGenerate = () => {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const result = generateOutfits(profile, seed, 1, history);
@@ -57,6 +94,7 @@ export default function App() {
 
   const handleSignOut = async () => {
     await signOut().catch(() => {});
+    setSyncedFor(null);
     await refreshMe();
   };
 
@@ -65,10 +103,10 @@ export default function App() {
       <header className="top">
         <div className="top-row">
           <div>
-            <h1>My Fashion Inspo</h1>
+            <h1>MyFashionInspo</h1>
             <p className="tagline">Outfit ideas shaped by your color season, Kibbe type and Kitchener essence.</p>
           </div>
-          <AccountBar me={me} onOpen={setDialog} onSignOut={() => void handleSignOut()} />
+          <AccountMenu me={me} onOpen={setDialog} onSignOut={() => void handleSignOut()} />
         </div>
         {notice && (
           <p className={`notice ${notice.kind === 'cancelled' ? '' : 'success'}`} role="status">
@@ -82,6 +120,9 @@ export default function App() {
         )}
       </header>
 
+      {ON_RATE_PAGE ? (
+        <RatePage me={me} profile={profile} />
+      ) : (
       <div className="layout">
         <ProfilePanel profile={profile} onChange={handleProfileChange} />
 
@@ -107,17 +148,18 @@ export default function App() {
                 <span id="model-size-label" className="picker-label">
                   Model size
                 </span>
-                <div className="segmented">
-                  {MODEL_SIZES.map(([id, label]) => (
+                <div className="segmented size-icons">
+                  {MODEL_SIZES.map(([id], i) => (
                     <button
                       key={id}
                       type="button"
                       role="radio"
                       aria-checked={profile.modelSize === id}
+                      aria-label={`Size ${i + 1}`}
                       className={profile.modelSize === id ? 'active' : ''}
                       onClick={() => handleProfileChange({ ...profile, modelSize: id })}
                     >
-                      {label}
+                      <SizeIcon size={id} />
                     </button>
                   ))}
                 </div>
@@ -145,11 +187,13 @@ export default function App() {
               outfit={o}
               modelSize={profile.modelSize}
               onBuy={me?.payments ? () => setDialog('buy') : undefined}
+              onSignUp={me?.accounts && !me.user ? () => setDialog('sign-in') : undefined}
               onImageUsed={() => void refreshMe()}
             />
           ))}
         </main>
       </div>
+      )}
 
       <footer className="site-footer">
         <a href="/privacy">Privacy</a>

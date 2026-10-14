@@ -1,6 +1,6 @@
 // Signed image links. After an image request passes validation, it's packed into a compact token
 // and signed with IMAGE_LINK_SECRET. The image is then served at /api/outfit-image?o=<token>&sig=<sig>:
-// a plain GET URL that browsers and Cloudflare's cache keep and Google Lens can fetch. The token
+// a plain GET URL that browsers and Cloudflare's cache keep. The token
 // carries the outfit data (compressed), never the prompt; without the secret nobody can make a
 // valid link, so the URL can't be edited into a custom image either.
 

@@ -144,7 +144,7 @@ export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange
     <aside className="profile-panel" aria-label="Your style profile">
       <div className="panel-head">
         <h2>Your style profile</h2>
-        <p>All optional. Each section you fill in makes the outfits more yours. Saved on this device.</p>
+        <p>All optional. Each section you fill in makes the outfits more yours. Saved on this device, and to your account when you're signed in.</p>
       </div>
 
       <CollapsibleSection title="Color season" status={summary(labelsFor(SEASONS, profile.seasons))} {...section('colorSeason')}>
@@ -164,7 +164,7 @@ export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange
       </CollapsibleSection>
 
       <CollapsibleSection title="Kibbe type" status={summary(labelsFor(KIBBE, profile.kibbe))} {...section('kibbe')}>
-        <p className="hint">Your body type in David Kibbe's system. Shapes the cut, fabric and fit of each piece.</p>
+        <p className="hint">Your body type in David Kibbe's system. Shapes the cut, fabric and fit of each piece, and the model in the photo.</p>
         <div className="chip-group">
           <SkipChip active={!profile.kibbe.length} onClick={() => onChange({ ...profile, kibbe: [] })} />
           {KIBBE.map((k) => (

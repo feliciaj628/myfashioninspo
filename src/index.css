@@ -127,40 +127,119 @@ a:focus-visible {
   flex-wrap: wrap;
 }
 
-/* Images left + sign in / buy, top right */
-.account-bar {
+/* Profile button + dropdown, top right */
+.account-menu {
+  position: relative;
+}
+
+.account-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.6rem 0.25rem 0.25rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.account-trigger:hover,
+.account-trigger.open {
+  border-color: var(--accent);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.account-caret {
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.account-trigger.open .account-caret {
+  transform: rotate(180deg);
+}
+
+/* On narrow screens the button wraps under the title at the left, so the menu opens rightward */
+@media (max-width: 640px) {
+  .account-dropdown {
+    right: auto;
+    left: 0;
+  }
+}
+
+.account-dropdown {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  z-index: 20;
+  width: max-content;
+  min-width: 15rem;
+  max-width: min(20rem, calc(100vw - 2rem));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(27, 36, 48, 0.16);
+  font-size: 0.9rem;
+  overflow: hidden;
+}
+
+.account-summary {
+  padding: 0.85rem 1rem;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 0.4rem;
-  font-size: 0.88rem;
+  gap: 0.3rem;
+}
+
+.account-who {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .allowance {
   color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
 }
 
 .allowance strong {
   color: var(--text);
 }
 
-.account-actions {
+.account-items {
   display: flex;
-  align-items: center;
-  gap: 0.9rem;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  padding: 0.35rem 0;
 }
 
-.account-email {
-  max-width: 16rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
+.account-items [role='menuitem'] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 1rem;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-size: 0.9rem;
+  text-decoration: none;
 }
 
-button.small {
-  padding: 0.35rem 0.9rem;
-  font-size: 0.85rem;
+.account-items [role='menuitem']:hover,
+.account-items [role='menuitem']:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  box-shadow: none;
 }
 
 .notice {
@@ -173,12 +252,6 @@ button.small {
 
 .notice.success {
   background: var(--accent-soft);
-}
-
-@media (max-width: 640px) {
-  .account-bar {
-    align-items: flex-start;
-  }
 }
 
 /* Sign-in and buy dialog */
@@ -646,7 +719,7 @@ button.small {
   color: var(--muted);
 }
 
-/* One-of-three switch for model size: joined buttons, so it reads as a single setting */
+/* One-of-four switch for model size: joined buttons, so it reads as a single setting */
 .segmented {
   display: inline-flex;
   border: 1px solid var(--border);
@@ -678,6 +751,19 @@ button.small {
 .segmented button:focus-visible {
   outline: none;
   box-shadow: var(--focus);
+}
+
+/* Model size buttons show a pill that widens with the size instead of a word */
+.size-icons button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.45rem;
+}
+
+.size-icon {
+  width: 1.4rem;
+  height: 1.05rem;
+  fill: currentColor;
 }
 
 /* Empty state */
@@ -829,10 +915,6 @@ button.small {
   align-items: baseline;
   justify-content: space-between;
   gap: 0.25rem 0.75rem;
-}
-
-.image-frame figcaption a {
-  color: var(--accent);
 }
 
 /* Text-style button (Report a problem, Cancel, Close) */
@@ -998,6 +1080,20 @@ button.small {
   font-weight: 500;
 }
 
+/* Each piece links to a shopping search for it; reads as the piece name, underlined on hover */
+.piece-shop {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+.piece-shop:hover,
+.piece-shop:focus-visible {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
 .dot {
   width: 0.85rem;
   height: 0.85rem;
@@ -1029,4 +1125,147 @@ button.small {
 
 .rules li + li {
   margin-top: 0.45rem;
+}
+
+/* Rating page (/rate) */
+.rate-status {
+  color: var(--muted);
+  padding: 2rem 0;
+}
+
+.rate-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.rate-head h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+}
+
+.rate-progress {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+  min-width: 16rem;
+}
+
+.rate-progress .muted {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.rate-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.rate-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.rate-links {
+  font-size: 0.8rem;
+}
+
+.rate-links a {
+  color: var(--accent);
+}
+
+.rate-answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.rate-answer {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 0.7rem 0.8rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.rate-answer:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.rate-answer:disabled {
+  opacity: 0.6;
+}
+
+.rate-works:hover:not(:disabled) {
+  background: #e8f4ec;
+}
+
+.rate-no:hover:not(:disabled),
+.rate-no.active {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+
+.rate-unsure {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.rate-answer kbd,
+.rate-reason-actions kbd,
+.rate-keys kbd {
+  font: 600 0.7rem var(--font-sans);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0.05rem 0.35rem;
+  margin-right: 0.25rem;
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+.rate-reasons {
+  margin-top: 1rem;
+  padding: 0.9rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.rate-reason-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.rate-reason-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.9rem;
+}
+
+.rate-reason-actions .primary kbd {
+  background: transparent;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
+  margin: 0 0 0 0.35rem;
+}
+
+.rate-message {
+  margin-top: 0.8rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.rate-keys {
+  margin: 1rem 0 0;
 }

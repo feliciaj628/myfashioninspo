@@ -10,6 +10,7 @@ import { MODEL_SIZES } from './types.js';
 export const PROBLEM_KINDS = {
   'wrong-piece': 'A piece looks wrong (wrong item, color or fabric)',
   'missing-piece': 'A piece is missing',
+  'looks-bad': 'The outfit just looks bad',
   cropped: 'Not full body or cropped',
   model: "Model doesn't match the size",
   other: 'Something else',

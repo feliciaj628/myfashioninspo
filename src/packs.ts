@@ -1,5 +1,6 @@
-// Image packs for sale. Shared by the buy dialog and the checkout endpoint, which only accepts
-// these ids, so the price a buyer pays is always set here, never by the browser.
+// Image packs for sale, and the free images a new account starts with. Shared by the browser and
+// the Worker; the checkout endpoint only accepts these ids, so the price a buyer pays is always set
+// here, never by the browser.
 
 export interface ImagePack {
   id: string;
@@ -18,3 +19,6 @@ export const IMAGE_PACKS: readonly ImagePack[] = [
 ];
 
 export const formatPrice = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+/** Added to an account's image credits once, when it's created; spent like bought images. */
+export const SIGNUP_FREE_IMAGES = 15;

@@ -1,5 +1,7 @@
 import type { StyleOption, Swatch } from './types.js';
-import { AVOID_EXTRA, ESSENCE_PREFER, ESSENCE_RULES, KIBBE_PREFER, KIBBE_RULES, OCCASION_PREFER, OCCASION_RULES, STYLE_RULES } from './stylingRules.js';
+import { traitsOf, type Vibe } from './garments.js';
+import type { AxisLimits } from './styleProfile.js';
+import { AVOID_EXTRA, ESSENCE_RULES, KIBBE_RULES, OCCASION_PREFER, OCCASION_RULES, STYLE_RULES } from './stylingRules.js';
 
 /** Build a case-insensitive word-phrase regex: "pencil skirt" → matches "a pencil skirt". */
 const wordsRx = (words: string[] | undefined): RegExp | undefined => {
@@ -17,8 +19,8 @@ export interface Season extends StyleOption {
   neutrals: Swatch[];
   /** statement colors; an outfit uses at most one */
   accents: Swatch[];
-  /** shoes, bags, belts and leather pieces */
-  leather: Swatch;
+  /** shoes, bags, belts and leather pieces: the colors a look picks from, first is the most typical */
+  leathers: Swatch[];
   /** jewelry metal that flatters this season */
   metal: 'gold' | 'silver';
   /** colors/styles that read badly on this season — used for avoidance notes */
@@ -37,6 +39,8 @@ export const SEASONS: Season[] = [
       { name: 'Black', hex: '#141414' },
       { name: 'Warm Navy', hex: '#263a66' },
       { name: 'Light Camel', hex: '#c9a06a' },
+      { name: 'Ivory', hex: '#fdf6e3' },
+      { name: 'Charcoal', hex: '#3a3a3e' },
     ],
     accents: [
       { name: 'True Red', hex: '#e33429' },
@@ -45,8 +49,12 @@ export const SEASONS: Season[] = [
       { name: 'Kelly Green', hex: '#1aa14f' },
       { name: 'Sunny Yellow', hex: '#ffd23e' },
       { name: 'Vivid Violet', hex: '#7b3fe4' },
+      { name: 'Hot Pink', hex: '#ff3d8b' },
+      { name: 'Tangerine', hex: '#ff8a2a' },
+      { name: 'Cobalt Blue', hex: '#1f5fd1' },
+      { name: 'Lime Green', hex: '#7ccf2e' },
     ],
-    leather: { name: 'Cognac', hex: '#9a5a2e' },
+    leathers: [{ name: 'Cognac', hex: '#9a5a2e' }, { name: 'Warm Navy', hex: '#263a66' }, { name: 'Light Camel', hex: '#c9a06a' }, { name: 'Black', hex: '#141414' }, { name: 'Clear White', hex: '#ffffff' }, { name: 'True Red', hex: '#e33429' }],
     metal: 'gold',
   },
   {
@@ -60,6 +68,8 @@ export const SEASONS: Season[] = [
       { name: 'Camel', hex: '#c08a56' },
       { name: 'Warm Brown', hex: '#7a4a2b' },
       { name: 'Warm Navy', hex: '#2f4870' },
+      { name: 'Golden Beige', hex: '#dcc29a' },
+      { name: 'Warm Gray', hex: '#a69b8c' },
     ],
     accents: [
       { name: 'Golden Yellow', hex: '#f5b83d' },
@@ -67,8 +77,13 @@ export const SEASONS: Season[] = [
       { name: 'Peach', hex: '#ffb59a' },
       { name: 'Warm Green', hex: '#7fb35a' },
       { name: 'Turquoise', hex: '#3ec1c0' },
+      { name: 'Poppy Red', hex: '#f0503a' },
+      { name: 'Kelly Green', hex: '#2fa04f' },
+      { name: 'Warm Teal', hex: '#2a9d8f' },
+      { name: 'Periwinkle Blue', hex: '#7a8ee0' },
+      { name: 'Warm Pink', hex: '#f2879b' },
     ],
-    leather: { name: 'Cognac', hex: '#a8683a' },
+    leathers: [{ name: 'Cognac', hex: '#a8683a' }, { name: 'Camel', hex: '#c08a56' }, { name: 'Warm Brown', hex: '#7a4a2b' }, { name: 'Warm Navy', hex: '#2f4870' }, { name: 'Tan', hex: '#c49a6c' }, { name: 'Ivory', hex: '#fdf6e3' }],
     metal: 'gold',
   },
   {
@@ -81,7 +96,10 @@ export const SEASONS: Season[] = [
       { name: 'Ivory', hex: '#fdf6e3' },
       { name: 'Light Tan', hex: '#d9bfa0' },
       { name: 'Light Warm Gray', hex: '#c9c0b4' },
-      { name: 'Light Navy', hex: '#4a5a7a' },
+      // "Light Navy" rendered as light blue on 4 of 4 images; "Slate Navy" gives this muted mid navy
+      { name: 'Slate Navy', hex: '#4a5a7a' },
+      { name: 'Light Camel', hex: '#d1a97a' },
+      { name: 'Stone', hex: '#bdb3a3' },
     ],
     accents: [
       { name: 'Peach', hex: '#ffc9a8' },
@@ -90,8 +108,11 @@ export const SEASONS: Season[] = [
       { name: 'Light Coral', hex: '#ff9d8a' },
       { name: 'Sky Blue', hex: '#9fd4ee' },
       { name: 'Periwinkle', hex: '#a8b8ea' },
+      { name: 'Aqua', hex: '#7fd8d0' },
+      { name: 'Warm Pink', hex: '#f7a6b0' },
+      { name: 'Spring Green', hex: '#9ed97a' },
     ],
-    leather: { name: 'Tan', hex: '#c49a6c' },
+    leathers: [{ name: 'Tan', hex: '#c49a6c' }, { name: 'Light Tan', hex: '#d9bfa0' }, { name: 'Light Warm Gray', hex: '#c9c0b4' }, { name: 'Slate Navy', hex: '#4a5a7a' }, { name: 'Light Camel', hex: '#d1a97a' }, { name: 'Ivory', hex: '#fdf6e3' }],
     metal: 'gold',
   },
   {
@@ -105,6 +126,8 @@ export const SEASONS: Season[] = [
       { name: 'Light Gray', hex: '#d4d6da' },
       { name: 'Rose Beige', hex: '#e3c9c0' },
       { name: 'Gray Navy', hex: '#5a6780' },
+      { name: 'Pewter', hex: '#9a9ca2' },
+      { name: 'Light Taupe', hex: '#cbbfb4' },
     ],
     accents: [
       { name: 'Powder Pink', hex: '#f4c6d0' },
@@ -112,8 +135,12 @@ export const SEASONS: Season[] = [
       { name: 'Light Blue', hex: '#a8cdea' },
       { name: 'Seafoam', hex: '#b8e0d2' },
       { name: 'Soft Lemon', hex: '#f2e9b8' },
+      { name: 'Periwinkle', hex: '#b0b8e8' },
+      { name: 'Rose Pink', hex: '#e898b0' },
+      { name: 'Soft Teal', hex: '#88bcb8' },
+      { name: 'Orchid', hex: '#d4a5d0' },
     ],
-    leather: { name: 'Taupe', hex: '#a89a8c' },
+    leathers: [{ name: 'Taupe', hex: '#a89a8c' }, { name: 'Light Gray', hex: '#d4d6da' }, { name: 'Gray Navy', hex: '#5a6780' }, { name: 'Soft White', hex: '#f8f6f0' }, { name: 'Rose Beige', hex: '#e3c9c0' }, { name: 'Pewter', hex: '#9a9ca2' }],
     metal: 'silver',
   },
   {
@@ -127,14 +154,23 @@ export const SEASONS: Season[] = [
       { name: 'Charcoal', hex: '#4a4d52' },
       { name: 'Soft Navy', hex: '#46607e' },
       { name: 'Blue-Gray', hex: '#7e93a8' },
+      { name: 'Light Gray', hex: '#c8cacf' },
+      { name: 'Gray Taupe', hex: '#8a8580' },
     ],
     accents: [
       { name: 'Rose', hex: '#d68aa0' },
       { name: 'Mauve', hex: '#a8788c' },
       { name: 'Sage', hex: '#9db8a4' },
       { name: 'Plum', hex: '#7e5878' },
+      { name: 'Raspberry', hex: '#c0446e' },
+      { name: 'Powder Blue', hex: '#a8c4e0' },
+      // Plain "Cornflower Blue" rendered as a bright saturated blue; "Muted" keeps it summer-soft
+      { name: 'Muted Cornflower Blue', hex: '#7a96c8' },
+      { name: 'Soft Teal', hex: '#5e9a9a' },
+      { name: 'Lavender', hex: '#b0a0cc' },
+      { name: 'Soft Lemon', hex: '#f2e9b8' },
     ],
-    leather: { name: 'Gray Taupe', hex: '#8a8580' },
+    leathers: [{ name: 'Gray Taupe', hex: '#8a8580' }, { name: 'Charcoal', hex: '#4a4d52' }, { name: 'Soft Navy', hex: '#46607e' }, { name: 'Plum', hex: '#7e5878' }, { name: 'Soft White', hex: '#f8f6f0' }],
     metal: 'silver',
   },
   {
@@ -148,14 +184,21 @@ export const SEASONS: Season[] = [
       { name: 'Greige', hex: '#b8b0a4' },
       { name: 'Mushroom', hex: '#b0a496' },
       { name: 'Soft Navy', hex: '#5a6a7e' },
+      { name: 'Pewter', hex: '#8e9094' },
+      { name: 'Rose Taupe', hex: '#a58f8a' },
+      { name: 'Soft Charcoal', hex: '#55575c' },
     ],
     accents: [
       { name: 'Dusty Rose', hex: '#c49aa0' },
       { name: 'Slate Blue', hex: '#7e8ea0' },
       { name: 'Dusty Teal', hex: '#7ea4a0' },
       { name: 'Soft Plum', hex: '#8e7088' },
+      { name: 'Sage', hex: '#9aab98' },
+      { name: 'Dusty Lavender', hex: '#a69cb8' },
+      { name: 'Soft Raspberry', hex: '#b0687e' },
+      { name: 'Mauve', hex: '#a07e8c' },
     ],
-    leather: { name: 'Taupe', hex: '#9a8c80' },
+    leathers: [{ name: 'Taupe', hex: '#9a8c80' }, { name: 'Soft Navy', hex: '#5a6a7e' }, { name: 'Greige', hex: '#b8b0a4' }, { name: 'Soft Plum', hex: '#8e7088' }, { name: 'Pewter', hex: '#8e9094' }, { name: 'Rose Taupe', hex: '#a58f8a' }],
     metal: 'silver',
   },
   {
@@ -169,6 +212,8 @@ export const SEASONS: Season[] = [
       { name: 'Warm Taupe', hex: '#a8947c' },
       { name: 'Warm Brown', hex: '#7a5a40' },
       { name: 'Khaki', hex: '#b5a77e' },
+      { name: 'Camel', hex: '#bb956c' },
+      { name: 'Stone', hex: '#c9bca5' },
     ],
     accents: [
       { name: 'Olive', hex: '#8a8a54' },
@@ -176,8 +221,12 @@ export const SEASONS: Season[] = [
       { name: 'Soft Mustard', hex: '#d4b464' },
       { name: 'Dusty Teal', hex: '#6e948c' },
       { name: 'Brick', hex: '#a8574a' },
+      { name: 'Sage Green', hex: '#a3a984' },
+      { name: 'Soft Salmon', hex: '#d99c82' },
+      { name: 'Rose Brown', hex: '#a6716b' },
+      { name: 'Dusty Blue', hex: '#7d97a8' },
     ],
-    leather: { name: 'Cognac', hex: '#9a6a44' },
+    leathers: [{ name: 'Cognac', hex: '#9a6a44' }, { name: 'Warm Brown', hex: '#7a5a40' }, { name: 'Warm Taupe', hex: '#a8947c' }, { name: 'Olive', hex: '#8a8a54' }, { name: 'Camel', hex: '#bb956c' }],
     metal: 'gold',
   },
   {
@@ -191,6 +240,8 @@ export const SEASONS: Season[] = [
       { name: 'Camel', hex: '#b8875a' },
       { name: 'Chocolate', hex: '#5a3a22' },
       { name: 'Khaki', hex: '#a89a6a' },
+      { name: 'Warm Beige', hex: '#d6bf98' },
+      { name: 'Warm Taupe', hex: '#a08a6e' },
     ],
     accents: [
       { name: 'Rust', hex: '#b0552e' },
@@ -199,8 +250,12 @@ export const SEASONS: Season[] = [
       { name: 'Teal', hex: '#2e7a74' },
       { name: 'Pumpkin', hex: '#d4702e' },
       { name: 'Forest Green', hex: '#3a5a32' },
+      { name: 'Brick Red', hex: '#a0402e' },
+      { name: 'Terracotta', hex: '#c06a48' },
+      { name: 'Salmon', hex: '#e08a6a' },
+      { name: 'Eggplant', hex: '#5a3a52' },
     ],
-    leather: { name: 'Cognac', hex: '#8a4f2a' },
+    leathers: [{ name: 'Cognac', hex: '#8a4f2a' }, { name: 'Chocolate', hex: '#5a3a22' }, { name: 'Camel', hex: '#b8875a' }, { name: 'Rust', hex: '#b0552e' }, { name: 'Olive', hex: '#7a7a3a' }],
     metal: 'gold',
   },
   {
@@ -214,6 +269,9 @@ export const SEASONS: Season[] = [
       { name: 'Espresso', hex: '#3a2418' },
       { name: 'Camel', hex: '#a87a4a' },
       { name: 'Charcoal Brown', hex: '#4a3f38' },
+      { name: 'Khaki', hex: '#9a8a5e' },
+      { name: 'Coffee', hex: '#6a4630' },
+      { name: 'Warm Beige', hex: '#d4bc94' },
     ],
     accents: [
       { name: 'Deep Teal', hex: '#1e5a56' },
@@ -222,8 +280,11 @@ export const SEASONS: Season[] = [
       { name: 'Burnt Orange', hex: '#b54a1e' },
       { name: 'Antique Gold', hex: '#b08a2e' },
       { name: 'Aubergine', hex: '#4a2e44' },
+      { name: 'Forest Green', hex: '#2e4a2a' },
+      { name: 'Tomato Red', hex: '#b8341e' },
+      { name: 'Terracotta', hex: '#b0603e' },
     ],
-    leather: { name: 'Espresso', hex: '#3a2418' },
+    leathers: [{ name: 'Espresso', hex: '#3a2418' }, { name: 'Camel', hex: '#a87a4a' }, { name: 'Burgundy', hex: '#6e2436' }, { name: 'Charcoal Brown', hex: '#4a3f38' }, { name: 'Cognac', hex: '#8a4f2a' }],
     metal: 'gold',
   },
   {
@@ -237,6 +298,8 @@ export const SEASONS: Season[] = [
       { name: 'Pure White', hex: '#ffffff' },
       { name: 'Charcoal', hex: '#2e3034' },
       { name: 'Navy', hex: '#1c2440' },
+      { name: 'Cool Gray', hex: '#8e9198' },
+      { name: 'Icy Gray', hex: '#e0e4e8' },
     ],
     accents: [
       { name: 'Deep Red', hex: '#8a1222' },
@@ -244,8 +307,12 @@ export const SEASONS: Season[] = [
       { name: 'Emerald', hex: '#0e5a3c' },
       { name: 'Icy Pink', hex: '#e8c8d8' },
       { name: 'Deep Purple', hex: '#3c2060' },
+      { name: 'Deep Teal', hex: '#0e4e5a' },
+      { name: 'Magenta', hex: '#a01e6e' },
+      { name: 'Icy Blue', hex: '#c8dcee' },
+      { name: 'True Red', hex: '#c8102e' },
     ],
-    leather: { name: 'Black', hex: '#141414' },
+    leathers: [{ name: 'Black', hex: '#141414' }, { name: 'Deep Red', hex: '#8a1222' }, { name: 'Navy', hex: '#1c2440' }, { name: 'Pure White', hex: '#ffffff' }, { name: 'Charcoal', hex: '#2e3034' }, { name: 'Burgundy', hex: '#6e1430' }],
     metal: 'silver',
   },
   {
@@ -259,6 +326,8 @@ export const SEASONS: Season[] = [
       { name: 'Pure White', hex: '#ffffff' },
       { name: 'Charcoal Gray', hex: '#4a4d55' },
       { name: 'Navy', hex: '#1e2a4a' },
+      { name: 'Cool Gray', hex: '#8e9198' },
+      { name: 'Icy Gray', hex: '#e0e4e8' },
     ],
     accents: [
       { name: 'True Red', hex: '#c8102e' },
@@ -266,8 +335,13 @@ export const SEASONS: Season[] = [
       { name: 'Fuchsia', hex: '#c8107a' },
       { name: 'Emerald', hex: '#0e6e46' },
       { name: 'Icy Blue', hex: '#b8d8ee' },
+      { name: 'Icy Pink', hex: '#e8c8d8' },
+      { name: 'Icy Lavender', hex: '#d8d0ee' },
+      { name: 'Violet', hex: '#5a2ea0' },
+      { name: 'Turquoise', hex: '#00a8b8' },
+      { name: 'Lemon Yellow', hex: '#f5e83a' },
     ],
-    leather: { name: 'Black', hex: '#141414' },
+    leathers: [{ name: 'Black', hex: '#141414' }, { name: 'True Red', hex: '#c8102e' }, { name: 'Navy', hex: '#1e2a4a' }, { name: 'Pure White', hex: '#ffffff' }, { name: 'Charcoal Gray', hex: '#4a4d55' }],
     metal: 'silver',
   },
   {
@@ -281,6 +355,8 @@ export const SEASONS: Season[] = [
       { name: 'Pure White', hex: '#ffffff' },
       { name: 'Charcoal', hex: '#33363b' },
       { name: 'Navy', hex: '#1a2440' },
+      { name: 'Cool Gray', hex: '#8e9198' },
+      { name: 'Icy Gray', hex: '#e0e4e8' },
     ],
     accents: [
       { name: 'Fuchsia', hex: '#d40e8a' },
@@ -289,8 +365,12 @@ export const SEASONS: Season[] = [
       { name: 'Emerald', hex: '#0e8a56' },
       { name: 'Bright Purple', hex: '#7a20c8' },
       { name: 'Crimson', hex: '#d4102e' },
+      { name: 'Lemon Yellow', hex: '#f5e83a' },
+      { name: 'Icy Pink', hex: '#e8c8d8' },
+      { name: 'Turquoise', hex: '#00a8b8' },
+      { name: 'Icy Lavender', hex: '#d8d0ee' },
     ],
-    leather: { name: 'Black', hex: '#141414' },
+    leathers: [{ name: 'Black', hex: '#141414' }, { name: 'Crimson', hex: '#d4102e' }, { name: 'Navy', hex: '#1a2440' }, { name: 'Pure White', hex: '#ffffff' }, { name: 'Charcoal', hex: '#33363b' }],
     metal: 'silver',
   },
 ];
@@ -336,12 +416,7 @@ export interface FabricGuide extends FabricSet {
   /** overall weight and hand, shown in notes */
   hand: string;
   avoid: string[];
-  /** non-jean garments whose built-in material/shape contradicts this type; removed from outfits */
-  avoidGarments: RegExp;
-  /** garment-name words this type favors (silhouette, structure, detail); used to rank formula options */
-  preferGarments?: RegExp;
-  /** garment-name words this type steers away from; a demotion, not a hard ban */
-  avoidSuggest?: RegExp;
+  /** Kibbe silhouette targets and recut rules live in styleProfile.ts; garments aren't banned by type */
 }
 
 export interface KibbeType extends StyleOption {
@@ -357,7 +432,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'crisp, firm, smooth fabrics that hold a sharp line',
       avoid: ['fuzzy or nubby textures', 'flimsy sheers', 'ruffles'],
-      avoidGarments: /\b(chunky|cable-knit|crochet|fringe|ruffle|tiered|smocked|peasant|puff-sleeve|flannel|sweatshirt|hoodie|ripped)\b/i,
       shirt: ['crisp cotton poplin', 'heavy silk crepe'],
       jersey: ['sleek matte jersey'],
       knit: ['fine-gauge merino', 'sleek ribbed wool'],
@@ -383,7 +457,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'soft, fluid fabrics with weight and luxurious drape',
       avoid: ['stiff crisp cottons', 'small busy textures', 'flimsy lightweight cloth'],
-      avoidGarments: /\b(canvas|cable-knit|crochet|tweed|gingham|plaid|striped|oxford|rugby|chinos|cargo)\b/i,
       shirt: ['silk charmeuse', 'fluid crepe de chine'],
       jersey: ['heavy drapey jersey'],
       knit: ['soft cashmere', 'drapey merino'],
@@ -409,8 +482,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'soft-to-firm matte fabrics with texture and relaxed drape',
       avoid: ['shiny stiff fabrics', 'delicate sheers', 'precise crisp tailoring'],
-      // Stiff skirt cuts fight the relaxed line; the Natural family's skirts flow
-      avoidGarments: /\b(satin|metallic|sequin|beaded|lace|ruffle|bow|peter pan|pencil|sheath|tuxedo|matching|pleated|tennis|a-line|leather|denim|corduroy|plaid|tartan)\b(?=[^,]*\bskirt\b)|\b(satin|metallic|sequin|beaded|lace|ruffle|bow|peter pan|pencil|sheath|tuxedo|matching)\b/i,
       shirt: ['raw silk', 'washed linen'],
       jersey: ['slub cotton jersey'],
       knit: ['chunky wool', 'brushed mohair'],
@@ -438,7 +509,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'matte, textured natural fibers with an easy hand',
       avoid: ['slick shiny fabrics', 'stiff crisp tailoring', 'delicate frilly fabrics'],
-      avoidGarments: /\b(satin|metallic|sequin|beaded|lace|ruffle|bow|peter pan|pencil|sheath|tuxedo|slip|pleated|tennis|a-line|leather|denim|corduroy|plaid|tartan)\b(?=[^,]*\bskirt\b)|\b(satin|metallic|sequin|beaded|lace|ruffle|bow|peter pan|pencil|sheath|tuxedo|slip)\b/i,
       shirt: ['washed linen', 'cotton chambray'],
       jersey: ['slub cotton'],
       knit: ['chunky cotton knit', 'nubby wool'],
@@ -466,7 +536,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'soft, drapey fabrics with gentle texture and movement',
       avoid: ['stiff crisp fabrics', 'heavy rigid tweeds', 'harsh shiny surfaces'],
-      avoidGarments: /\b(pleated|tennis|pencil|leather|denim|plaid|tartan|corduroy)\b(?=[^,]*\bskirt\b)|\b(tweed|leather|moto|biker|metallic|sequin|tuxedo|structured|oxford)\b/i,
       shirt: ['washed silk', 'soft cotton voile'],
       jersey: ['soft modal jersey'],
       knit: ['cashmere', 'soft brushed wool'],
@@ -479,7 +548,8 @@ export const KIBBE: KibbeType[] = [
         jersey: ['soft modal jersey', 'slub cotton jersey'],
         knit: ['soft brushed cotton knit', 'soft wool-blend knit'],
         bottom: ['soft washed linen', 'fluid viscose'],
-        skirt: ['fluid viscose', 'soft washed linen'],
+        // Linen holds a crisp A-line; gauze and viscose move
+        skirt: ['fluid viscose', 'soft cotton gauze'],
         dress: ['soft cotton jersey', 'washed viscose'],
         outer: ['soft brushed wool-blend', 'light unstructured cotton'],
       },
@@ -494,7 +564,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'smooth, crisp, medium-weight fabrics that tailor cleanly',
       avoid: ['nubby or chunky textures', 'flimsy sheers', 'frills'],
-      avoidGarments: /\b(chunky|cable-knit|crochet|fringe|ruffle|tiered|smocked|peasant|puff-sleeve|ripped|baggy|parachute)\b/i,
       shirt: ['crisp cotton poplin', 'silk crepe de chine'],
       jersey: ['smooth matte jersey'],
       knit: ['fine-gauge merino'],
@@ -520,7 +589,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'smooth, medium-weight fabrics with moderate drape',
       avoid: ['very stiff or very flimsy fabrics', 'heavy texture', 'high shine'],
-      avoidGarments: /\b(chunky|crochet|fringe|ripped|sequin|metallic|parachute|cargo|baggy|oversized hoodie|graphic|band tee)\b/i,
       shirt: ['silk crepe de chine', 'fine cotton sateen'],
       jersey: ['fine pima cotton jersey'],
       knit: ['fine merino', 'cashmere'],
@@ -546,7 +614,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'soft, smooth, fluid fabrics of light-to-medium weight',
       avoid: ['stiff crisp fabrics', 'heavy chunky textures', 'rough fabrics'],
-      avoidGarments: /\b(leather|moto|biker|chunky|cable-knit|tweed|canvas|cargo|ripped|crisp|oxford|rugby)\b/i,
       shirt: ['silk charmeuse', 'soft crepe de chine'],
       jersey: ['soft fine jersey'],
       knit: ['cashmere', 'soft fine merino'],
@@ -572,8 +639,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'soft, luxurious, fluid fabrics with a gentle sheen',
       avoid: ['stiff crisp fabrics', 'rough or nubby textures', 'heavy rigid cloth'],
-      // Denim jackets are too stiff for Romantic; jeans themselves are re-cut via `jeans` below
-      avoidGarments: /\b(denim jacket|jean jacket|trucker|leather|moto|biker|bomber|canvas|tweed|cable-knit|chunky|crochet|flannel|fleece|cargo|parachute|track|sweatpants|joggers|crisp|oxford|rugby|boxy|graphic|band tee|utility|windbreaker|puffer|hoodie|sweatshirt|quarter-zip|half-zip|plaid|chinos)\b/i,
       shirt: ['silk charmeuse', 'silk chiffon'],
       jersey: ['soft silky jersey'],
       knit: ['soft cashmere', 'fluffy mohair blend'],
@@ -599,7 +664,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'lightweight, luxurious fabrics with sheen and delicate detail',
       avoid: ['heavy bulky fabrics', 'stiff rough textures', 'oversized slouchy cloth'],
-      avoidGarments: /\b(moto|biker|bomber|canvas|tweed|cable-knit|chunky|flannel|fleece|cargo|parachute|sweatpants|joggers|oversized|baggy|boxy|graphic|band tee|utility|puffer|hoodie|sweatshirt|windbreaker)\b/i,
       shirt: ['silk chiffon', 'crepe de chine'],
       jersey: ['fine silky jersey'],
       knit: ['fine cashmere', 'delicate fine-gauge knit'],
@@ -625,7 +689,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'crisp, light-to-medium-weight fabrics with clean edges',
       avoid: ['heavy drapey fabrics', 'floaty sheers', 'bulky chunky knits'],
-      avoidGarments: /\b(chunky|cable-knit|crochet|fringe|maxi|tiered|smocked|peasant|chiffon|bias-cut|slouchy|cowl)\b/i,
       shirt: ['crisp cotton poplin', 'stiff taffeta'],
       jersey: ['crisp cotton jersey'],
       knit: ['fine-gauge cotton knit', 'crisp merino'],
@@ -651,7 +714,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'crisp, smooth, light-to-medium-weight fabrics',
       avoid: ['heavy bulky fabrics', 'long floaty drape', 'oversized slouchy cloth'],
-      avoidGarments: /\b(chunky|cable-knit|maxi|tiered|chiffon|bias-cut|oversized|baggy|slouchy|long coat|long wool coat|long cardigan|floor-length|gown)\b/i,
       shirt: ['crisp cotton poplin', 'light oxford cotton'],
       jersey: ['fine cotton jersey'],
       knit: ['fine-gauge merino', 'light cotton knit'],
@@ -677,7 +739,6 @@ export const KIBBE: KibbeType[] = [
     fabric: {
       hand: 'light fabrics with a soft-crisp hand and a little sheen',
       avoid: ['heavy rigid fabrics', 'bulky chunky knits', 'long heavy drape'],
-      avoidGarments: /\b(chunky|cable-knit|leather|moto|biker|maxi|floor-length|gown|long coat|long wool coat|oversized|baggy|parachute)\b/i,
       shirt: ['soft cotton poplin', 'light silk blend'],
       jersey: ['soft fine jersey'],
       knit: ['fine cashmere', 'soft fine-gauge knit'],
@@ -874,21 +935,36 @@ export const OCCASIONS: StyleOption[] = [
  * card's styling rule; `blurb` is the one-line description shown in the picker. */
 export interface Aesthetic extends StyleOption {
   blurb: string;
+  /** The aesthetic's basic silhouette, on garments.ts's axes: at least one clothing piece sits
+   * inside each limit, and Kibbe targets and recuts are clamped to it (see withinAesthetic). */
+  silhouette?: AxisLimits;
+  /** Vibes of the aesthetic's own signature pieces (its prefer words); filled from STYLE_RULES */
+  vibes?: Vibe[];
+  /** Vibes its avoid words carry that its prefer words don't: worlds it stays out of */
+  avoidVibes?: Vibe[];
+  /** Needs darkness: base and second colors come from the darkest of the user's palette (see
+   * planColors in engine.ts), with charcoal or black off-palette when the season has nothing dark */
+  wantsDark?: boolean;
 }
 
+/* Silhouette limits: streetwear and grunge need one relaxed piece (volume 0.4+: a hoodie is 0.5,
+ * baggy jeans 1); old money, dark academia and preppy one tailored or firm piece (structure 0.3+,
+ * old money 0.4+); minimalist one clean straight line (line 0.3+); boho, cottagecore and feminine one
+ * soft curved line (line -0.3 or lower); athleisure one soft stretch piece (structure 0 or lower:
+ * leggings, joggers, jersey), since it's sleek rather than oversized. Coastal and Y2K mix both. */
 export const STYLES: Aesthetic[] = [
-  { id: 'old-money', label: 'Old money', blurb: 'Tailored neutrals, cashmere, loafers', keywords: ['quiet luxury', 'polished', 'refined'] },
-  { id: 'dark-academia', label: 'Dark academia', blurb: 'Tweed, turtlenecks, plaid, oxfords', keywords: ['scholarly', 'vintage', 'moody'] },
-  { id: 'cottagecore', label: 'Cottagecore', blurb: 'Florals, puff sleeves, gingham', keywords: ['pastoral', 'romantic', 'soft'] },
+  { id: 'old-money', label: 'Old money', blurb: 'Tailored neutrals, cashmere, loafers', keywords: ['quiet luxury', 'polished', 'refined'], silhouette: { structure: { min: 0.4 } } },
+  { id: 'dark-academia', label: 'Dark academia', blurb: 'Tweed, turtlenecks, plaid, oxfords', keywords: ['scholarly', 'vintage', 'moody'], silhouette: { structure: { min: 0.3 } }, wantsDark: true },
+  { id: 'cottagecore', label: 'Cottagecore', blurb: 'Florals, puff sleeves, gingham', keywords: ['pastoral', 'romantic', 'soft'], silhouette: { line: { max: -0.3 } } },
   { id: 'coastal', label: 'Coastal', blurb: 'Linen, stripes, espadrilles', keywords: ['breezy', 'relaxed', 'airy'] },
   { id: 'y2k', label: 'Y2K', blurb: 'Baby tees, low-rise, platforms', keywords: ['playful', 'early-2000s', 'fun'] },
-  { id: 'streetwear', label: 'Streetwear', blurb: 'Oversized, graphic, sneakers', keywords: ['urban', 'oversized', 'casual'] },
-  { id: 'minimalist', label: 'Minimalist', blurb: 'Clean lines, tonal neutrals', keywords: ['clean', 'understated', 'simple'] },
-  { id: 'grunge', label: 'Grunge', blurb: 'Flannel, band tees, combat boots', keywords: ['90s', 'undone', 'moody'] },
-  { id: 'boho', label: 'Boho', blurb: 'Flowy maxis, crochet, suede', keywords: ['flowy', 'earthy', 'free-spirited'] },
-  { id: 'preppy', label: 'Preppy', blurb: 'Polos, cable knits, pleats', keywords: ['collegiate', 'crisp', 'polished'] },
-  { id: 'athleisure', label: 'Athleisure', blurb: 'Matching sets, leggings, sneakers', keywords: ['sporty', 'sleek', 'comfortable'] },
-  { id: 'feminine', label: 'Feminine', blurb: 'Satin, ruffles, florals, bows', keywords: ['soft', 'romantic', 'delicate'] },
+  { id: 'streetwear', label: 'Streetwear', blurb: 'Oversized, graphic, sneakers', keywords: ['urban', 'oversized', 'casual'], silhouette: { volume: { min: 0.4 } } },
+  { id: 'minimalist', label: 'Minimalist', blurb: 'Clean lines, tonal neutrals', keywords: ['clean', 'understated', 'simple'], silhouette: { line: { min: 0.3 } } },
+  { id: 'grunge', label: 'Grunge', blurb: 'Flannel, band tees, combat boots', keywords: ['90s', 'undone', 'moody'], silhouette: { volume: { min: 0.4 } }, wantsDark: true },
+  { id: 'boho', label: 'Boho', blurb: 'Flowy maxis, crochet, suede', keywords: ['flowy', 'earthy', 'free-spirited'], silhouette: { line: { max: -0.3 } } },
+  { id: 'preppy', label: 'Preppy', blurb: 'Polos, cable knits, pleats', keywords: ['collegiate', 'crisp', 'polished'], silhouette: { structure: { min: 0.3 } } },
+  { id: 'athleisure', label: 'Athleisure', blurb: 'Matching sets, leggings, sneakers', keywords: ['sporty', 'sleek', 'comfortable'], silhouette: { structure: { max: 0 } } },
+  { id: 'feminine', label: 'Feminine', blurb: 'Satin, ruffles, florals, bows', keywords: ['soft', 'romantic', 'delicate'], silhouette: { line: { max: -0.3 } } },
 ];
 
 /** Old style ids (before aesthetics) → closest aesthetic, for saved profiles. */
@@ -904,8 +980,10 @@ export const LEGACY_STYLE_IDS: Record<string, string> = {
 
 /* ------------------------------------------------------------------ */
 /* Apply researched styling rules to the data above.                  */
-/* `rules` becomes the note shown to the user; prefer/avoid become    */
-/* regexes the engine uses to rank formula options.                   */
+/* `rules` becomes the note shown to the user. For aesthetics and     */
+/* occasions, prefer/avoid become regexes that rank formula options.  */
+/* Kibbe and essence are scored on garment traits instead (see        */
+/* styleProfile.ts), so only their notes are applied here.            */
 /* ------------------------------------------------------------------ */
 
 const applyRule = <T extends StyleOption>(option: T, rule: { rules: string; prefer: string[]; avoid: string[] } | undefined, preferExtra: Record<string, string[]>) => {
@@ -915,13 +993,18 @@ const applyRule = <T extends StyleOption>(option: T, rule: { rules: string; pref
   option.avoidGarments = wordsRx([...rule.avoid, ...(AVOID_EXTRA[option.id] ?? [])]);
 };
 
-for (const k of KIBBE) {
-  const r = KIBBE_RULES[k.id];
-  if (!r) continue;
-  k.note = r.rules;
-  k.fabric.preferGarments = wordsRx([...r.prefer, ...(KIBBE_PREFER[k.id] ?? [])]);
-  k.fabric.avoidSuggest = wordsRx([...r.avoid, ...(AVOID_EXTRA[k.id] ?? [])]);
-}
-for (const e of ESSENCES) applyRule(e, ESSENCE_RULES[e.id], ESSENCE_PREFER);
+for (const k of KIBBE) if (KIBBE_RULES[k.id]) k.note = KIBBE_RULES[k.id].rules;
+for (const e of ESSENCES) if (ESSENCE_RULES[e.id]) e.note = ESSENCE_RULES[e.id].rules;
 for (const s of STYLES) applyRule(s, STYLE_RULES[s.id], {});
+// An aesthetic's own vibes and the ones it stays out of, read off its prefer and avoid words with the
+// same traits every garment gets: grunge prefers band tees and slip dresses (edgy and sweet both
+// its own), dark academia avoids straw and flip-flops (beach), streetwear pearls and ruffles (sweet)
+const vibesOf = (words: string[]) => new Set(words.flatMap((w) => [...traitsOf('Top', w).vibes]));
+for (const s of STYLES) {
+  const rule = STYLE_RULES[s.id];
+  if (!rule) continue;
+  const own = vibesOf(rule.prefer);
+  s.vibes = [...own];
+  s.avoidVibes = [...vibesOf(rule.avoid)].filter((v) => !own.has(v));
+}
 for (const o of OCCASIONS) applyRule(o, OCCASION_RULES[o.id], OCCASION_PREFER);

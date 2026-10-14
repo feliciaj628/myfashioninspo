@@ -1,8 +1,10 @@
 import type { ItemSpec, Outfit, Profile, StyleOption, Swatch } from './types.js';
 import { BUTTON_FRONT, BUTTON_LAYER, clashesWith, matrixDetails, matrixSleeve, retuneLength, VOLUME_SLEEVE } from './bodyMatrix.js';
 import { dislikePatterns, violatesDislikes } from './dislikes.js';
-import { fitsTheLook } from './cohesion.js';
+import { fitsTheLook, isLoud, MAX_LOUD, setPairs, shapeIssues, shoeSeasonClash, vibeIssues } from './cohesion.js';
+import { traitsOf } from './garments.js';
 import { BODY_MATRIX_ENABLED, BODY_MATRIX_TYPES, ESSENCES, KIBBE, OCCASIONS, SEASONS, STYLES, type FabricSet } from './styleData.js';
+import { axisFit, breaksLimit, missingSilhouette, pushesPast, recutFor, styleProfile, withinAesthetic } from './styleProfile.js';
 import { FORMULAS, type Formula } from './formulas.js';
 
 export interface GeneratedOutfits {
@@ -55,6 +57,13 @@ const SILVER: Swatch = { name: 'Silver', hex: '#c0c4ca' };
 const TORTOISESHELL: Swatch = { name: 'Tortoiseshell', hex: '#5c3a21' };
 const NATURAL_STRAW: Swatch = { name: 'Natural Straw', hex: '#d8bf8a' };
 const NATURAL: Swatch = { name: 'Natural', hex: '#e6dccb' };
+const FELT_BROWN: Swatch = { name: 'Brown', hex: '#6b4f3a' };
+/** Sneakers and canvas shoes/bags: white or black, never the season's leather color */
+const CANVAS_WHITE: Swatch = { name: 'White', hex: '#f5f5f2' };
+const CANVAS_BLACK: Swatch = { name: 'Black', hex: '#1c1c1e' };
+/** Off-palette bases for a dark look when the season has nothing dark: charcoal first (softer
+ * next to a light season's colors), black if charcoal is disliked */
+const DARK_FALLBACKS: Swatch[] = [{ name: 'Charcoal', hex: '#36363a' }, { name: 'Black', hex: '#1c1c1e' }];
 
 /* Garment kind a "like" phrase names, matched against a piece's options. Order matters:
  * outerwear first so "denim jacket" means a jacket, not jeans. */
@@ -97,14 +106,16 @@ function lookName(items: ItemSpec[]): string {
 const SELF_COLORED = /\b(black|white|camel|straw|woven|metallic|beaded|striped|graphic|band|flannel|silver|gold)\b/i;
 
 /** Display swatch for a self-colored piece: the color the name itself implies ("straw tote" is
- * straw-colored). Shown on the card only; the image prompt keeps the name without a color word,
- * since "striped" or "graphic" already says what the piece looks like. First match wins. */
+ * straw-colored). The image prompt keeps the name without a color word, since "striped" or
+ * "graphic" already says what the piece looks like. First match wins: leather woven pieces
+ * ("woven leather mules") are leather-colored, not straw. */
 const SELF_SWATCHES: [RegExp, Swatch][] = [
   [/\bblack\b/i, { name: 'Black', hex: '#1c1c1e' }],
   [/\bwhite\b/i, { name: 'White', hex: '#ffffff' }],
   [/\bcamel\b/i, { name: 'Camel', hex: '#c39a6b' }],
   [/\bsilver\b/i, { name: 'Silver', hex: '#c0c4ca' }],
   [/\bgold\b/i, { name: 'Gold', hex: '#c9a54a' }],
+  [/\bwoven leather\b/i, { name: 'Tan', hex: '#b08a5e' }],
   [/\b(straw|woven)\b/i, NATURAL_STRAW],
   [/\bflannel\b/i, { name: 'Plaid', hex: '#8e3b32' }],
   [/\bstriped\b/i, { name: 'Stripe', hex: '#3a4a6b' }],
@@ -118,8 +129,21 @@ function ownSwatch(garment: string, metal: Swatch): Swatch {
   if (named) return named;
   if (/\b(metallic|beaded|sequin|chain|earrings?|necklaces?|bracelets?|bangle|rings?|cuff|anklet|hair clips?|watch)\b/i.test(garment)) return metal;
   if (/\b(sunglasses|shades)\b/i.test(garment)) return TORTOISESHELL;
+  // Felt, wool and tweed hats aren't straw
+  if (/\b(felt|wool|tweed)\b.*\bhat\b|\bberet\b/i.test(garment)) return FELT_BROWN;
   if (/\bhat\b/i.test(garment)) return NATURAL_STRAW;
   return NATURAL;
+}
+
+/** Words for a self-colored piece's shopping search: the color it shows on the card when the
+ * name doesn't already say it. Swatches that only describe a pattern ("Print", "Plaid",
+ * "Stripe") add nothing: the garment name ("band tee", "flannel shirt") is the better search.
+ * "Natural" is how the card labels an unnamed finish, not a color anyone shops by. */
+const PATTERN_SWATCHES = new Set(['Print', 'Plaid', 'Stripe', 'Natural']);
+function ownColorWord(garment: string, swatch: Swatch): string | null {
+  if (PATTERN_SWATCHES.has(swatch.name)) return null;
+  const word = swatch === NATURAL_STRAW ? 'natural' : swatch.name.toLowerCase();
+  return garment.toLowerCase().includes(word) ? null : word;
 }
 const DENIM = /\b(jeans|denim)\b/i;
 /** Anything that reads as denim in a look (jeans, denim jackets/skirts, chambray shirts);
@@ -128,6 +152,11 @@ const DENIM_LOOK = /\b(jeans?|denim|chambray)\b/i;
 /** Jeans only (not denim jackets/skirts): these get re-cut for the user's Kibbe type */
 const JEANS = /\bjeans\b/i;
 const LEATHERY = /\b(leather|suede)\b/i;
+/** Sleeved layers cut close to the arm (blazers, coats, jackets): the image model splits their
+ * sleeves open over a long-sleeve dress. Cardigans and open shirts are soft enough to sit over it. */
+const TAILORED_LAYER = /\b(blazer|coat|trench|jacket|bolero)\b/i;
+/** Dresses and gowns that name long sleeves */
+const LONG_SLEEVE_DRESS = /\blong-sleeved?\b.*\b(dress|gown)\b/i;
 const WASHES: Swatch[] = [
   { name: 'Light-Wash', hex: '#a9bfd6' },
   { name: 'Mid-Wash', hex: '#5a7a9e' },
@@ -136,10 +165,11 @@ const WASHES: Swatch[] = [
 ];
 
 /** Every color name the engine can give a piece: season palettes, defaults, leather fallbacks,
- * metals, washes and self-colored swatches. The image endpoint accepts only these. */
+ * metals, a dark aesthetic's off-palette charcoal/black, washes and self-colored swatches. The image
+ * endpoint accepts only these. */
 export const ENGINE_COLORS: ReadonlySet<string> = new Set(
   [
-    ...SEASONS.flatMap((s) => [...s.neutrals, ...s.accents, s.leather]),
+    ...SEASONS.flatMap((s) => [...s.neutrals, ...s.accents, ...s.leathers]),
     ...DEFAULT_NEUTRALS,
     ...DEFAULT_ACCENTS,
     ...LEATHER_FALLBACKS,
@@ -149,6 +179,8 @@ export const ENGINE_COLORS: ReadonlySet<string> = new Set(
     TORTOISESHELL,
     NATURAL_STRAW,
     NATURAL,
+    FELT_BROWN,
+    ...DARK_FALLBACKS,
     ...WASHES,
   ].map((c) => c.name.toLowerCase()),
 );
@@ -161,7 +193,7 @@ const KIBBE_OVERRIDABLE = /\b(silk|satin|linen|wool|merino|cashmere|velvet|chiff
 const SLIP = /\bslip\b/i;
 
 /* Garment names whose material is structural (denim, leather, knitwear, athletic): Kibbe fabric is not applied */
-const NAMES_FABRIC = /\b(denim|jeans|leather|suede|knit|cable-knit|canvas|straw|woven|lace|flannel|cotton|corduroy|puffer|fleece|track|leggings|joggers|sweatpants|biker|cargo|chinos|sweatshirt|hoodie|windbreaker|graphic|band|metallic|beaded|sequin|velvet|tweed|plaid|gingham|rugby|polo|varsity|vest|pullover|quarter-zip|half-zip|slip|mesh|fishnet|thermal|pajama|parachute|faux fur|t-shirt)\b/i;
+const NAMES_FABRIC = /\b(denim|jeans|leather|suede|knit|cable-knit|canvas|straw|woven|lace|crochet|eyelet|flannel|cotton|corduroy|puffer|fleece|track|leggings|joggers|sweatpants|biker|cargo|chinos|sweatshirt|hoodie|windbreaker|graphic|band|metallic|beaded|sequin|velvet|tweed|plaid|gingham|rugby|polo|varsity|vest|pullover|quarter-zip|half-zip|slip|mesh|fishnet|thermal|pajama|parachute|faux fur|t-shirt)\b/i;
 
 type FabricFamily = 'shirt' | 'jersey' | 'knit' | 'bottom' | 'skirt' | 'dress' | 'outer';
 
@@ -207,12 +239,20 @@ export interface History {
   garments: string[];
   /** accent color names, most recent last */
   accents: string[];
+  /** clothing color names (neutrals and accents on tops, bottoms, dresses, layers), most recent last */
+  colors: string[];
+  /** shoe and bag color names, most recent last */
+  leathers: string[];
   /** aesthetic id each recent look focused on, most recent last */
   styles: string[];
 }
 
-export const EMPTY_HISTORY: History = { formulas: [], garments: [], accents: [], styles: [] };
-const HISTORY_LIMIT = { formulas: 4, garments: 40, accents: 3, styles: 12 };
+export const EMPTY_HISTORY: History = { formulas: [], garments: [], accents: [], colors: [], leathers: [], styles: [] };
+
+/* Garments cover the last ~10 looks (about 6 pieces each), so a piece isn't shown again until the
+ * slot's other suitable options have had a turn; recipes cover the last 6; accents the last 5;
+ * clothing colors the last ~3 looks; shoe/bag colors the last 2 */
+const HISTORY_LIMIT = { formulas: 6, garments: 60, accents: 5, colors: 7, leathers: 4, styles: 12 };
 
 /** Append a generated look to history, trimming each list to its limit. */
 export function remember(history: History, outfit: Outfit): History {
@@ -221,6 +261,14 @@ export function remember(history: History, outfit: Outfit): History {
     formulas: keep([...history.formulas, outfit.formulaId], HISTORY_LIMIT.formulas),
     garments: keep([...history.garments, ...outfit.items.map((i) => i.option)], HISTORY_LIMIT.garments),
     accents: keep([...history.accents, ...(outfit.accent ? [outfit.accent] : [])], HISTORY_LIMIT.accents),
+    colors: keep(
+      [...history.colors, ...new Set(outfit.items.filter((i) => /^(Top|Bottom|Main piece|Layer)$/.test(i.slot) && !i.ownColor).map((i) => i.color.name))],
+      HISTORY_LIMIT.colors,
+    ),
+    leathers: keep(
+      [...history.leathers, ...outfit.items.filter((i) => /^(Shoes|Bag)$/.test(i.slot) && !i.ownColor).map((i) => i.color.name)],
+      HISTORY_LIMIT.leathers,
+    ),
     styles: keep([...history.styles, ...(outfit.style ? [outfit.style] : [])], HISTORY_LIMIT.styles),
   };
 }
@@ -240,7 +288,7 @@ function fresh<T>(items: T[], seen: (t: T) => boolean): T[] {
   return unseen.length ? unseen : items;
 }
 
-/** Garment allowed by the user's dislikes and their Kibbe type's avoid list. */
+/** Garment allowed by the user's dislikes. Kibbe no longer removes garments; it scores and recuts them. */
 type GarmentOk = (garment: string) => boolean;
 
 /** A formula is usable only if its core clothing pieces still have a garment left after filtering. */
@@ -261,39 +309,67 @@ function guideScore(guides: Guide[], text: string): number {
   return guides.reduce((n, g) => n + (g.prefer?.test(text) ? 1 : 0) - (g.avoid?.test(text) ? 2 : 0), 0);
 }
 
-/** How well a formula can satisfy the guides: the best option per piece (what the garment
- * scorer will end up picking), summed over pieces. */
-function formulaScore(f: Formula, guides: Guide[], ok: GarmentOk): number {
-  return f.pieces.reduce((sum, p) => {
-    const opts = p.options.filter(ok);
-    return opts.length ? sum + Math.max(...opts.map((g) => guideScore(guides, g))) : sum;
-  }, 0);
-}
-
-/** Formula tagged with the look's focused aesthetic (any formula when none is picked) that
- * best fits the user's Kibbe/essence rules, preferring ones absent from recent history. */
-function chooseFormula(rng: () => number, formulas: Formula[], styleId: string | null, recent: string[], ok: GarmentOk, guides: Guide[]): Formula {
+/** Recipes a look can be built from: tagged with the focused aesthetic (any when none is picked),
+ * workable after dislikes, never the previous recipe when there's another, recent ones last.
+ * A recipe's first tag is its home aesthetic; recipes tagged with this aesthetic only as a
+ * secondary come in once each, home recipes twice, so a Streetwear look leans on streetwear
+ * recipes rather than the grunge ones that also list streetwear. Candidates are drawn from this
+ * pool in turn and the whole-outfit score decides among them. */
+function formulaPool(formulas: Formula[], styleId: string | null, recent: string[], ok: GarmentOk): Formula[] {
   const workable = formulas.filter((f) => formulaWorks(f, ok));
   const base = workable.length ? workable : formulas;
   const tagged = styleId ? base.filter((f) => f.styles.includes(styleId)) : base;
-  let usable = tagged.length ? tagged : base;
-  // Keep the top tier (within 1 point of the best fit) so variety and rotation survive.
-  // The aesthetic itself doesn't re-rank here: its formulas are already hand-tagged for it.
-  if (guides.length && usable.length > 1) {
-    const scored = usable.map((f) => ({ f, n: formulaScore(f, guides, ok) }));
-    const best = Math.max(...scored.map((s) => s.n));
-    usable = scored.filter((s) => s.n >= best - 1).map((s) => s.f);
-  }
-  // Never the immediately previous formula when there is any alternative
+  const usable = tagged.length ? tagged : base;
   const notLast = usable.length > 1 ? usable.filter((f) => f.id !== recent[recent.length - 1]) : usable;
-  return pick(rng, fresh(notLast, (f) => recent.includes(f.id)));
+  const pool = fresh(notLast, (f) => recent.includes(f.id));
+  return styleId ? pool.flatMap((f) => (f.styles[0] === styleId ? [f, f] : [f])) : pool;
 }
+
+/** Candidate outfits built per look; the best-scoring few are sampled from. */
+const CANDIDATES = 24;
+/** Most often a look is a dress, per occasion, when the aesthetic also has separates recipes. */
+const DRESS_SHARE: Record<string, number> = { everyday: 0.2, weekend: 0.2, work: 0.25, date: 0.35, event: 0.5 };
+const DRESS = /dress\b|\bgown\b/i;
+/** Formality band per occasion, 0.5 (lounge) … 5 (black tie), on garments.ts's scale. */
+const OCCASION_FORMALITY: Record<string, [number, number]> = {
+  everyday: [1, 2.6], weekend: [0.8, 2.4], work: [2.6, 4], date: [2.4, 4.2], event: [3.8, 5],
+};
+/* Kibbe silhouette in the whole-look score. It used to be 2.5 per axis per piece, uncapped: about
+ * −5 to −25 a look, so it swamped every cohesion term (a colour clash is about −1, an extra colour
+ * −2) and decided most looks alone. Now one fully mismatched axis on one piece costs 1.2, the same as
+ * the worst colour clash (−4 × 0.3), a piece past the type's hard limit 1, and the whole term is
+ * capped at −6, the cost of one hard cohesion break, so no Kibbe mismatch outweighs a hard rule. */
+const KIBBE_AXIS = 1.2;
+const KIBBE_LIMIT = 1;
+const KIBBE_CAP = 6;
+/* Dark aesthetics' colors (see `dark` in generateOutfits). DARK_BASE: HSL lightness a base must be
+ * at or under to read dark (charcoal 0.24, chocolate 0.24, forest green 0.27; Soft Autumn's warm
+ * brown at 0.36 is mid). DARK_SECOND: the darker half of a palette, so the second color is never a
+ * cream or a pastel (Soft Autumn: warm brown, olive, brick, dusty teal, rose brown, warm taupe). */
+const DARK_BASE = 0.3;
+const DARK_SECOND = 0.55;
+/** Sneakers and canvas shoes aren't leather: they take white or black, not the season's leather color. */
+const NON_LEATHER_SHOE = /\b(sneakers|trainers|high-tops|skate shoes|canvas|slip-on)\b/i;
+const NON_LEATHER_BAG = /\b(canvas|nylon)\b/i;
+/** Bags that look like straw in a photo: rotated as one family, not name by name */
+const STRAW_BAG = /\b(straw|woven|wicker|basket|raffia|rattan|macrame|jute|seagrass)\b/i;
+
+/** Shoe/bag colors that read as a color statement rather than a leather neutral */
+const STATEMENT_LEATHER = /\b(red|crimson|plum|burgundy|rust|olive)\b/i;
+
+/** Most distinct colors one look shows, shoes, bag and accessories included */
+const MAX_COLORS = 4;
+/** Swatches that name a pattern rather than a color (band tee, stripes, flannel): not counted */
+const PATTERN_COLORS = /^(Print|Plaid|Stripe)$/;
 
 interface ColorPlan {
   base: Swatch;
   second: Swatch;
   accent: Swatch;
+  /** the season's classic leather: leather clothing (jackets, trousers) */
   leather: Swatch;
+  shoes: Swatch;
+  bag: Swatch;
   metal: Swatch;
 }
 
@@ -319,10 +395,25 @@ function hueGap(a: Swatch, b: Swatch): number {
   return Math.min(d, 360 - d);
 }
 
-/** A color with real hue (not a near-gray, near-black or near-white). */
+/** A color with real hue (not a near-gray, near-black or near-white). Pale warm whites (cream,
+ * ivory) count as near-white: HSL rates their faint tint as fully saturated, which made burgundy
+ * or terracotta next to cream score as a hue clash and left those accents unused. */
 function isChromatic(c: Swatch): boolean {
-  const { s, l } = hsl(c.hex);
+  const { h, s, l } = hsl(c.hex);
+  if (l > 0.85 && h >= 25 && h <= 60) return false;
   return s > 0.22 && l > 0.12 && l < 0.92;
+}
+
+/** Two tints of one hue family at nearly the same depth (dusty rose next to rose taupe): an
+ * almost-match that reads as one faded color, not a deliberate pairing. Grays, near-black and
+ * near-white carry no tint, and `isChromatic` is too strict here: it calls rose taupe a neutral. */
+function almostMatch(a: Swatch, b: Swatch): boolean {
+  if (a.hex === b.hex) return false;
+  const tinted = (c: Swatch) => {
+    const { s, l } = hsl(c.hex);
+    return s > 0.08 && l > 0.12 && l < 0.9;
+  };
+  return tinted(a) && tinted(b) && Math.abs(hsl(a.hex).l - hsl(b.hex).l) < 0.15 && hueGap(a, b) <= 30;
 }
 
 /**
@@ -333,9 +424,11 @@ function isChromatic(c: Swatch): boolean {
  * - Two real colors either harmonize (within ~20° of hue, or complementary 140°+) or look like a
  *   near-miss (20–65° apart, e.g. coral next to camel).
  * - Two very dark colors together (navy + black, emerald + navy) disappear into each other.
+ * - Match exactly or contrast clearly: an almost-match (see `almostMatch`) reads as a mistake.
  */
 function pairScore(a: Swatch, b: Swatch): number {
   if (a.hex === b.hex) return 0;
+  if (inPairs(CLASH_PAIRS, a, b)) return -4;
   const la = hsl(a.hex).l, lb = hsl(b.hex).l;
   const contrast = Math.abs(la - lb);
   let score = contrast > 0.35 ? 2 : contrast > 0.2 ? 1 : contrast < 0.08 ? -2 : 0;
@@ -347,6 +440,7 @@ function pairScore(a: Swatch, b: Swatch): number {
   }
   const ta = temperature(a), tb = temperature(b);
   if (ta !== 'neutral' && tb !== 'neutral' && ta !== tb && isChromatic(a) && isChromatic(b)) score -= 1;
+  if (almostMatch(a, b)) score = Math.min(score, -2);
   return score;
 }
 
@@ -360,43 +454,106 @@ const CLASSIC_PAIRS: [RegExp, RegExp][] = [
   [/oatmeal|greige|mushroom|taupe|beige/i, /navy|soft navy|charcoal|white|brown/i],
 ];
 
-function isClassicPair(a: Swatch, b: Swatch): boolean {
-  return CLASSIC_PAIRS.some(([x, y]) => (x.test(a.name) && y.test(b.name)) || (x.test(b.name) && y.test(a.name)));
+/** Pairings the hue math rates well (light/dark contrast, near-complementary hues) that still look
+ * bad together: peach next to navy, reported on Light Spring where it was the most common combo. */
+const CLASH_PAIRS: [RegExp, RegExp][] = [[/peach/i, /navy/i]];
+
+const NAVY = /navy/i;
+
+function inPairs(pairs: [RegExp, RegExp][], a: Swatch, b: Swatch): boolean {
+  return pairs.some(([x, y]) => (x.test(a.name) && y.test(b.name)) || (x.test(b.name) && y.test(a.name)));
+}
+
+/** Dark aesthetics' base and second colors (see darkColors): the base candidates and the colors
+ * that can go second with them */
+interface DarkColors {
+  base: Swatch[];
+  second: Swatch[];
 }
 
 /**
- * One neutral base, a second neutral that pairs well with it, an accent that suits both, and
- * matched leather + metal. Candidates are scored with `pairScore`; the top tier is sampled so
- * consecutive looks still vary.
+ * One neutral base, a second neutral that pairs well with it, an accent that suits both, shoe
+ * and bag colors from the season's leathers, and the metal. Candidates are scored with
+ * `pairScore`; the top tier is sampled so consecutive looks still vary. The accent is chosen
+ * before the neutrals, so every accent in the season takes its turn. A dark aesthetic passes
+ * `dark`: the base and second then come from the palette's darkest colors instead of the neutrals.
  */
 function planColors(
   rng: () => number,
   neutrals: Swatch[],
   accents: Swatch[],
-  leather: Swatch,
+  leathers: Swatch[],
   metal: Swatch,
   minimalist: boolean,
-  recentAccents: string[],
+  recent: History,
+  dark: DarkColors | null,
 ): ColorPlan {
-  // Keep the base off the leather color so shoes/bag don't melt into the clothes
+  // Keep the base off the classic leather color so shoes/bag don't melt into the clothes
+  const leather = leathers[0];
   const ns = neutrals.filter((c) => c.hex !== leather.hex);
   const pool = ns.length >= 2 ? ns : neutrals;
-  const neutralPairs = pool.flatMap((a, i) =>
-    pool.slice(i + 1).map((b) => ({ a, b, n: pairScore(a, b) + (isClassicPair(a, b) ? 2 : 0) + pairScore(a, leather) * 0.25 + pairScore(b, leather) * 0.25 })),
-  );
+  // Neutral pairs: any pair that sits well together and with the classic leather, not only the
+  // single best-scoring few, so every neutral in the season gets worn. Pairs with neither color in
+  // the last few looks go first, then pairs with one fresh color, so consecutive looks don't keep
+  // landing on the same white-and-navy. A dark aesthetic's pairs are a dark base (always `a`) and
+  // a second from the darker half of the palette.
+  const scorePair = (a: Swatch, b: Swatch) => ({ a, b, n: pairScore(a, b) + (inPairs(CLASSIC_PAIRS, a, b) ? 2 : 0) + pairScore(a, leather) * 0.25 + pairScore(b, leather) * 0.25 });
+  const neutralPairs = dark
+    ? dark.base.flatMap((a) => dark.second.filter((b) => b.hex !== a.hex).map((b) => scorePair(a, b)))
+    : pool.flatMap((a, i) => pool.slice(i + 1).map((b) => scorePair(a, b)));
   const bestPair = Math.max(...neutralPairs.map((p) => p.n));
-  const chosen = neutralPairs.length ? pick(rng, neutralPairs.filter((p) => p.n >= bestPair - 1)) : { a: pool[0], b: pool[0] };
-  // Either neutral can be the base (the larger piece)
-  const [base, second] = rng() < 0.5 ? [chosen.a, chosen.b] : [chosen.b, chosen.a];
+  const goodPairs = neutralPairs.filter((p) => p.n >= bestPair - 2.5 && pairScore(p.a, p.b) >= 0);
+  const stale = (c: Swatch) => recent.colors.includes(c.name);
 
-  if (minimalist || !accents.length) return { base, second, accent: second, leather, metal };
-  // Accent must sit well next to both neutrals; rotate away from recently used accents
-  const scored = accents.map((c) => ({ c, n: Math.min(pairScore(c, base), pairScore(c, second)) }));
-  const okAccents = scored.filter((s) => s.n >= 0).map((s) => s.c);
-  const bestAccent = Math.max(...scored.map((s) => s.n));
-  const candidates = okAccents.length ? okAccents : scored.filter((s) => s.n === bestAccent).map((s) => s.c);
-  const accent = pick(rng, fresh(candidates, (a) => recentAccents.includes(a.name)));
-  return { base, second, accent, leather, metal };
+  // Accent first, then neutrals that suit it. Picking neutrals first let them decide the accent:
+  // an accent that sat well with most neutral pairs won most looks (Butter Yellow, Spring Green
+  // and Peach were 72% of Light Spring's accents) and one that suited none of the best pairs never
+  // showed. Now each accent that sits well with at least one workable pair gets its turn, recently
+  // used ones last; its neutrals come from any workable pair it suits. Limiting those to the
+  // top-scoring pairs put light accents on the same one or two neutrals (Gray Navy in half of
+  // Light Summer's looks). An accent is never one of the pair's own colors (a dark look's olive).
+  const suitsPair = (c: Swatch, p: { a: Swatch; b: Swatch }) => c.hex !== p.a.hex && c.hex !== p.b.hex && Math.min(pairScore(c, p.a), pairScore(c, p.b)) >= 0;
+  const workablePairs = neutralPairs.filter((p) => pairScore(p.a, p.b) >= 0);
+  const wearable = minimalist ? [] : accents.filter((c) => workablePairs.some((p) => suitsPair(c, p)));
+  const chosenAccent = wearable.length ? pick(rng, fresh(wearable, (a) => recent.accents.includes(a.name))) : null;
+  const pairs = chosenAccent ? workablePairs.filter((p) => suitsPair(chosenAccent, p)) : goodPairs;
+  const pairTiers = [pairs.filter((p) => !stale(p.a) && !stale(p.b)), pairs.filter((p) => !stale(p.a) || !stale(p.b)), pairs];
+  const chosen = neutralPairs.length ? pick(rng, pairTiers.find((t) => t.length) ?? neutralPairs) : { a: dark?.base[0] ?? pool[0], b: dark?.base[0] ?? pool[0] };
+  // Either neutral can be the base (the larger piece); a recently worn one goes second. A dark
+  // look's base is always the dark one.
+  const [base, second] = dark
+    ? [chosen.a, chosen.b]
+    : stale(chosen.a) !== stale(chosen.b) ? (stale(chosen.a) ? [chosen.b, chosen.a] : [chosen.a, chosen.b]) : rng() < 0.5 ? [chosen.a, chosen.b] : [chosen.b, chosen.a];
+
+  let accent = chosenAccent ?? second;
+  if (!chosenAccent && !minimalist && accents.length) {
+    // No accent suits any workable pair: the one that clashes least with these neutrals
+    const scored = accents.map((c) => ({ c, n: Math.min(pairScore(c, base), pairScore(c, second)) }));
+    const bestAccent = Math.max(...scored.map((s) => s.n));
+    accent = pick(rng, fresh(scored.filter((s) => s.n === bestAccent).map((s) => s.c), (a) => recent.accents.includes(a.name)));
+  }
+
+  // Shoes and bag: any season leather that sits well with both neutrals (the classic one always
+  // qualifies). A statement leather (red, plum) also has to suit the accent, and only one of
+  // shoes/bag takes one. No leather clashes with the accent (navy shoes under a peach top) or
+  // almost-matches any clothing color (rose taupe loafers under a dusty rose dress). Colors from
+  // the last two looks are rotated out so one color isn't on every pair of shoes.
+  const suits = (c: Swatch) =>
+    !inPairs(CLASH_PAIRS, c, accent) &&
+    ![base, second, accent].some((w) => almostMatch(c, w)) &&
+    (c === leather ||
+      (Math.min(pairScore(c, base), pairScore(c, second)) >= 0 && (!STATEMENT_LEATHER.test(c.name) || accent === second || pairScore(c, accent) >= 1)));
+  const usable = leathers.filter(suits);
+  const shoes = pick(rng, fresh(usable.length ? usable : [leather], (c) => recent.leathers.includes(c.name)));
+  // About one look in five the bag matches the shoes; otherwise a different leather that sits
+  // with them. A matched set every other look read as too coordinated. Tonal pairs (taupe shoes,
+  // greige bag) count: muted palettes have few high-contrast leathers, so requiring contrast left
+  // Soft Summer matching half the time. Muddy near-same-lightness pairs still score below 0.
+  const bagOptions = usable.filter(
+    (c) => c !== shoes && (pairScore(c, shoes) >= 0 || inPairs(CLASSIC_PAIRS, c, shoes)) && !(STATEMENT_LEATHER.test(c.name) && STATEMENT_LEATHER.test(shoes.name)),
+  );
+  const bag = bagOptions.length && rng() < 0.8 ? pick(rng, fresh(bagOptions, (c) => recent.leathers.includes(c.name))) : shoes;
+  return { base, second, accent, leather, shoes, bag, metal };
 }
 
 /**
@@ -427,18 +584,49 @@ export function generateOutfits(
   const keepColors = (cs: Swatch[]) => (cs.filter((c) => allowedWord(c.name)).length ? cs.filter((c) => allowedWord(c.name)) : cs);
   const neutrals = keepColors(seasonNeutrals);
   const accents = seasonAccents.filter((c) => allowedWord(c.name));
-  // Shoes/bags take one fixed leather color per season; if its name is disliked, use the
-  // allowed leather-friendly color closest in lightness (from the defaults or the season)
-  const seasonLeather = season ? season.leather : DEFAULT_LEATHER;
-  const leatherAlternatives = [...LEATHER_FALLBACKS, ...seasonNeutrals]
-    .filter((c) => allowedWord(c.name));
-  const leather = allowedWord(seasonLeather.name) || !leatherAlternatives.length
-    ? seasonLeather
-    : leatherAlternatives.reduce((best, c) =>
-        Math.abs(hsl(c.hex).l - hsl(seasonLeather.hex).l) < Math.abs(hsl(best.hex).l - hsl(seasonLeather.hex).l) ? c : best,
-      );
+  // Shoes/bags pick from the season's leather colors (first = classic, also used for leather
+  // clothing). Disliked ones are dropped; if none is left, use the allowed leather-friendly color
+  // closest in lightness to the classic one (from the defaults or the season)
+  const seasonLeathers = season ? dedupe(seasons.flatMap((s) => s.leathers), (c) => c.hex) : LEATHER_FALLBACKS;
+  const allowedLeathers = seasonLeathers.filter((c) => allowedWord(c.name));
+  const leatherAlternatives = [...LEATHER_FALLBACKS, ...seasonNeutrals].filter((c) => allowedWord(c.name));
+  const classic = seasonLeathers[0];
+  const leathers = allowedLeathers.length
+    ? allowedLeathers
+    : [leatherAlternatives.length
+        ? leatherAlternatives.reduce((best, c) => (Math.abs(hsl(c.hex).l - hsl(classic.hex).l) < Math.abs(hsl(best.hex).l - hsl(classic.hex).l) ? c : best))
+        : classic];
   const metals = [season?.metal === 'silver' ? SILVER : GOLD, season?.metal === 'silver' ? GOLD : SILVER].filter((c) => allowedWord(c.name));
   const metal = metals[0] ?? (season?.metal === 'silver' ? SILVER : GOLD);
+  // Sneakers, canvas shoes and canvas or nylon bags aren't leather: they take white or black,
+  // whichever sits better with the base color. A white or black the season doesn't wear and the
+  // look doesn't already have is a stray color (a black canvas tote on a cream, sage and cognac
+  // Soft Autumn look), so then the other of the two if the palette or the look has it; else the
+  // lightest light season neutral already worn, since natural canvas reads as cream or stone; else
+  // the season's lightest neutral. A palette white ("Soft White") is used as is, so the canvas
+  // shoe and a soft white top count as one color. `worn` is every color already in the look.
+  const seasonPalette = [...neutrals, ...accents, ...leathers];
+  const lightNeutrals = neutrals.filter((c) => hsl(c.hex).l >= 0.7).sort((a, b) => hsl(b.hex).l - hsl(a.hex).l);
+  const canvasColor = (base: Swatch, worn: Swatch[]): Swatch => {
+    const preferWhite = pairScore(CANVAS_WHITE, base) >= pairScore(CANVAS_BLACK, base);
+    for (const word of preferWhite ? [/\bwhite\b/i, /\bblack\b/i] : [/\bblack\b/i, /\bwhite\b/i]) {
+      const match = seasonPalette.find((c) => word.test(c.name)) ?? worn.find((c) => word.test(c.name));
+      if (match) return match;
+    }
+    return lightNeutrals.find((c) => worn.some((w) => w.hex === c.hex)) ?? lightNeutrals[0] ?? (preferWhite ? CANVAS_WHITE : CANVAS_BLACK);
+  };
+
+  // Dark aesthetics (grunge, dark academia) wear the darkest colors of the user's palette for base
+  // and second: deep brown, olive, charcoal, navy. When the palette has nothing at DARK_BASE or below
+  // (Light Spring's darkest is a slate navy, Soft Autumn's a warm brown), charcoal joins as an
+  // off-palette base, or black if charcoal is disliked; the second still comes from the palette.
+  const darkPalette = [...neutrals, ...accents].sort((a, b) => hsl(a.hex).l - hsl(b.hex).l);
+  const paletteDarks = darkPalette.filter((c) => hsl(c.hex).l <= DARK_BASE && c.hex !== leathers[0].hex);
+  const darkBase = paletteDarks.length ? paletteDarks : DARK_FALLBACKS.filter((c) => allowedWord(c.name)).slice(0, 1);
+  const darkSecond = darkPalette.filter((c) => hsl(c.hex).l <= DARK_SECOND && !darkBase.some((b) => b.hex === c.hex));
+  const dark: DarkColors | null = darkBase.length
+    ? { base: darkBase, second: darkSecond.length ? darkSecond : darkPalette.filter((c) => !darkBase.some((b) => b.hex === c.hex)).slice(0, 2) }
+    : null;
 
   const kibbeMods = termsFrom(kibbe);
   const essenceMods = termsFrom(essences);
@@ -454,35 +642,40 @@ export function generateOutfits(
   if (season?.avoid.length) baseNotes.push(`Avoid for ${season.label}: ${season.avoid.join(', ')}.`);
   if (profile.dislikes.length) baseNotes.push(`Excluding: ${profile.dislikes.join(', ')}.`);
 
-  // Styling rules from every selected system: prefer boosts a garment, avoid demotes it.
-  // Demotion not hard-ban so a formula is never left with zero options.
-  const typeGuides: Guide[] = [
-    ...kibbe.map((k) => ({ prefer: k.fabric.preferGarments, avoid: k.fabric.avoidSuggest })),
-    ...essences.map((e) => ({ prefer: e.prefer, avoid: e.avoidGarments })),
-  ].filter((g) => g.prefer || g.avoid);
+  // Aesthetic and occasion still rank options by their garment words (signature pieces, what the
+  // occasion calls for). Kibbe and essence no longer do: they score traits (see styleProfile.ts).
   const occasionGuide: Guide = { prefer: occasion.prefer, avoid: occasion.avoidGarments };
+  const sp = styleProfile(kibbe.map((k) => k.id), essences.map((e) => e.id));
+  const [formalityLow, formalityHigh] = OCCASION_FORMALITY[occasion.id] ?? OCCASION_FORMALITY.everyday;
 
   const formulas = FORMULAS[occasion.id] ?? FORMULAS.everyday;
   const casual = CASUAL_OCCASIONS.has(occasion.id);
   const outfits: Outfit[] = [];
   let recent = history;
-  // Every selected Kibbe type's avoid list applies, not just the primary one
-  const kibbeAvoid = kibbe.map((k) => k.fabric.avoidGarments);
-  const garmentOk: GarmentOk = (g) => !violatesDislikes(g, banned) && !kibbeAvoid.some((re) => re.test(g));
+  const garmentOk: GarmentOk = (g) => !violatesDislikes(g, banned);
 
   for (let n = 0; n < count; n++) {
     // One aesthetic per look, rotating through the user's picks across Generate clicks
     const style = nextStyle(styles, recent.styles);
     const styleGuides: Guide[] = style && (style.prefer || style.avoidGarments) ? [{ prefer: style.prefer, avoid: style.avoidGarments }] : [];
-    // Formula choice: the aesthetic narrows to its hand-tagged formulas, then the user's Kibbe and
-    // essence rank them. Garment choice also uses the aesthetic and occasion words.
-    const guides = [...styleGuides, ...typeGuides, occasionGuide].filter((g) => g.prefer || g.avoid);
-    // Prefer recipes whose top/dress still has an option that suits the Body Matrix after dislikes
-    // and Kibbe; a recipe where every dress is a halter or cowl would force a wrong neckline
+    const guides = [...styleGuides, occasionGuide].filter((g) => g.prefer || g.avoid);
+    // The aesthetic sets the basic silhouette and Kibbe works inside it (see withinAesthetic)
+    const silhouette = withinAesthetic(sp.silhouette, style?.silhouette);
+    // Prefer recipes whose top/dress still has an option that suits the Body Matrix after dislikes;
+    // a recipe where every dress is a halter or cowl would force a wrong neckline
     const matrixOk: GarmentOk = (g) => garmentOk(g) && (!bodyMatrix || !clashesWith(bodyMatrix, g));
     const fitting = formulas.filter((f) => formulaWorks(f, matrixOk));
-    const formula = chooseFormula(rng, fitting.length ? fitting : formulas, style?.id ?? null, recent.formulas, garmentOk, typeGuides);
-    const plan = planColors(rng, neutrals, accents, leather, metal, style?.id === 'minimalist', recent.accents);
+    const base = fitting.length ? fitting : formulas;
+    // Most days people wear separates, but some aesthetics (feminine, cottagecore, boho) and
+    // occasions are mostly dress recipes. When the aesthetic has both, each look first rolls dress
+    // or separates: a dress at most the occasion's DRESS_SHARE, less when it has fewer dress recipes.
+    // Rolled before formulaPool, so its fresh-recipe rotation can't leave only dresses to pick from.
+    const isDress = (f: Formula) => f.pieces.some((p) => p.slot === 'Main piece' && p.options.some((o) => DRESS.test(o)));
+    const tagged = style ? base.filter((f) => f.styles.includes(style.id)) : base;
+    const dressCount = tagged.filter(isDress).length;
+    const dressShare = Math.min(DRESS_SHARE[occasion.id] ?? DRESS_SHARE.everyday, dressCount / tagged.length);
+    const wantDress = dressCount && dressCount < tagged.length ? rng() < dressShare : null;
+    const recipes = formulaPool(wantDress === null ? base : base.filter((f) => isDress(f) === wantDress), style?.id ?? null, recent.formulas, garmentOk);
 
     // Styling words: one per source per look, shared by every piece so the look reads as one idea
     // Casual occasions skip words like "lush"/"sensual" that read as evening wear to the image model
@@ -494,17 +687,32 @@ export function generateOutfits(
     const kibbeFabric = kibbe[0]?.fabric ?? null;
     // Same hand and weight, but day-wear materials for casual occasions
     const fabricGuide = kibbeFabric && casual ? kibbeFabric.casual : kibbeFabric;
-    // One wash per look; with a Kibbe type, only washes that suit it, never a disliked one
     const jeansSpec = kibbeFabric?.jeans ?? null;
     const washOk = WASHES.filter((w) => allowedWord(w.name));
     const washPool = jeansSpec ? washOk.filter((w) => jeansSpec.washes.includes(w.name)) : washOk.slice(0, 3);
-    const wash = pick(rng, washPool.length ? washPool : washOk.length ? washOk : WASHES);
 
+    // Build a candidate look from one recipe, one color plan and one wash. Each slot keeps the
+    // options that fit what's already chosen and suit the profile, then picks among the best few;
+    // the whole look is scored afterwards and the best candidates win.
+    const buildCandidate = (formula: Formula) => {
+    const plan = planColors(rng, neutrals, accents, leathers, metal, style?.id === 'minimalist', recent, style?.wantsDark ? dark : null);
+    // Shoes and bag have their own leather colors; leather clothing takes the classic one
+    const leatherFor = (slot: string) => (slot === 'Shoes' ? plan.shoes : slot === 'Bag' ? plan.bag : plan.leather);
+    // One wash per look; with a Kibbe type, only washes that suit it, never a disliked one
+    const wash = pick(rng, washPool.length ? washPool : washOk.length ? washOk : WASHES);
+    // One fabric season per look, from the occasion and a coin flip: a linen piece never sits next
+    // to brushed wool. Kibbe fabrics outside the season are skipped when another fits.
+    const lookWarmth = rng() < 0.5 ? 1 : -1;
     const items: ItemSpec[] = [];
     // A layer with real sleeves (not a vest or wrap) sits over the top/dress: what's under it
     // must have slim sleeves. Decided per look from the formula, since layers come after tops.
     const layerPiece = formula.pieces.find((p) => p.slot === 'Layer');
     const underLayer = !!layerPiece && layerPiece.options.some((g) => !/\b(vest|wrap|stole|shawl|scarf)\b/i.test(g));
+    // When every sleeved layer in the recipe is tailored (blazer, coat, jacket), the dress under
+    // it is one without long sleeves: a long-sleeve silk dress under a tweed blazer rendered with
+    // the blazer sleeves split open and the dress sleeve showing through on 3 of 3 renders.
+    const sleevedLayers = layerPiece?.options.filter((g) => !/\b(vest|wrap|stole|shawl|scarf)\b/i.test(g)) ?? [];
+    const underTailored = sleevedLayers.length > 0 && sleevedLayers.every((g) => TAILORED_LAYER.test(g));
     for (const piece of formula.pieces) {
       // A "like" that names this kind of garment replaces it (e.g. like "silk blouses").
       // Likes beat the Kibbe avoid list: the user asked for the piece by name.
@@ -524,7 +732,13 @@ export function generateOutfits(
         const sameStyle = formulas.filter((f) => f.styles.some((s) => tags.includes(s)));
         return [...new Set(sameStyle.flatMap((f) => f.pieces.filter((p) => p.slot === slot).flatMap((p) => p.options)))];
       };
-      const options = /^(Shoes|Bag)$/.test(piece.slot) ? [...new Set([...piece.options, ...accessoryPool(piece.slot)])] : piece.options;
+      let options = /^(Shoes|Bag)$/.test(piece.slot) ? [...new Set([...piece.options, ...accessoryPool(piece.slot)])] : piece.options;
+      // Straw, woven and basket bags are about half of some aesthetics' bags, so a widened pool was
+      // mostly straw. Outside summer-weight looks, only about one look in five keeps them in the pool
+      // at all (when another bag is there), so they stay a seasonal accent instead of the default.
+      if (piece.slot === 'Bag' && !liked && options.some((g) => !STRAW_BAG.test(g)) && (lookWarmth > 0 || rng() < 0.6)) {
+        options = options.filter((g) => !STRAW_BAG.test(g));
+      }
       // Otherwise optional pieces (layer, legwear, accessory) are dropped if nothing suits the Kibbe type
       let candidates = options.filter(garmentOk);
       // Tights and socks are left off when the bottom covers the legs
@@ -543,6 +757,16 @@ export function generateOutfits(
       if (!liked && underLayer && /^(Top|Main piece)$/.test(piece.slot)) {
         const slim = pool.filter((g) => !VOLUME_SLEEVE.test(g));
         if (slim.length) pool = slim;
+      }
+      if (!liked && underTailored && piece.slot === 'Main piece') {
+        const short = pool.filter((g) => !LONG_SLEEVE_DRESS.test(g));
+        if (short.length) pool = short;
+      }
+      // A recipe that mixes cardigans and tailored layers: over a long-sleeve dress, the cardigan.
+      // With only tailored layers left, the layer comes off rather than render split sleeves.
+      if (!liked && piece.slot === 'Layer' && items.some((i) => i.slot === 'Main piece' && LONG_SLEEVE_DRESS.test(i.label))) {
+        pool = pool.filter((g) => !TAILORED_LAYER.test(g));
+        if (!pool.length) continue;
       }
       // Two rows of buttons down the front look busy: over a button-front shirt or dress, the
       // layer is one without front buttons (pullover, zip, wrap, open-front). Recipes list the
@@ -564,7 +788,7 @@ export function generateOutfits(
       // match the outfit's dressiness. Judged against the pieces already chosen for this look.
       if (!liked) {
         const chosen = items.map((i) => ({ slot: i.slot, text: [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ') }));
-        let cohesive = pool.filter((g) => fitsTheLook(piece.slot, g, chosen));
+        let cohesive = pool.filter((g) => fitsTheLook(piece.slot, g, chosen, style?.id));
         // Look ahead: a piece shouldn't leave a later top/bottom/dress with nothing that fits,
         // e.g. a lace camisole when every skirt option is leather, or a denim jacket when the
         // only non-denim bottom left clashes with the top (band tee + satin slip skirt)
@@ -573,7 +797,7 @@ export function generateOutfits(
           const hasDenim = (g: string) => DENIM_LOOK.test(g) || items.some((i) => DENIM_LOOK.test(i.label));
           const leavesRoom = cohesive.filter((g) =>
             later.every((p) =>
-              p.options.filter(garmentOk).some((o) => !(DENIM_LOOK.test(o) && hasDenim(g)) && fitsTheLook(p.slot, o, [...chosen, { slot: piece.slot, text: g }])),
+              p.options.filter(garmentOk).some((o) => !(DENIM_LOOK.test(o) && hasDenim(g)) && fitsTheLook(p.slot, o, [...chosen, { slot: piece.slot, text: g }], style?.id)),
             ),
           );
           if (leavesRoom.length) cohesive = leavesRoom;
@@ -585,44 +809,64 @@ export function generateOutfits(
         else if (/^(Shoes|Bag)$/.test(piece.slot)) {
           const wider = [...new Set(formulas.flatMap((f) => f.pieces.filter((p) => p.slot === piece.slot).flatMap((p) => p.options)))]
             .filter(garmentOk)
-            .filter((g) => fitsTheLook(piece.slot, g, chosen));
+            .filter((g) => fitsTheLook(piece.slot, g, chosen, style?.id));
           if (wider.length) pool = wider;
         }
       }
-      // Score every option against the selected systems' styling rules: a Kibbe/essence/style
-      // "prefer" match ranks a garment higher, an "avoid" word demotes it. Keep everything within
-      // 1 point of the best, so one keyword match can't lock a slot to the same piece every time.
-      if (!liked && guides.length && pool.length > 1) {
-        const enriched = (g: string) => {
-          const fam = fabricFamily(piece.slot, g);
-          return [
-            g,
-            ...(bodyMatrix ? matrixDetails(bodyMatrix, piece.slot, g, pickFn) : []),
-            bodyMatrix ? matrixSleeve(bodyMatrix, piece.slot, g, pickFn, underLayer) ?? "" : "",
-            fam && fabricGuide ? (fabricsFor(fabricGuide, fam)[0] ?? "") : "",
-          ].join(" ");
-        };
-        const score = (g: string) => guideScore(guides, enriched(g));
-        const scored = pool.map((g) => ({ g, n: score(g) }));
-        const best = Math.max(...scored.map((s) => s.n));
-        // Shoes and bags only drop clashes: their pool already comes from same-aesthetic recipes,
-        // and ranking them by keyword hits pinned one item (the same tote) into every look
-        const accessory = /^(Shoes|Bag)$/.test(piece.slot);
-        // Never keep anything an avoid word demoted below zero when better options exist
-        pool = scored
-          .filter((s) => (accessory ? s.n >= 0 || s.n === best : s.n >= best - 1 && (s.n >= 0 || s.n === best)))
-          .map((s) => s.g);
-      }
-      // Recently shown pieces are remembered by their formula name (before cut/fabric words).
-      // Unseen options first; if all were seen, the one shown longest ago, so a slot cycles
-      // through its options instead of landing on the same piece again.
-      const unseen = pool.filter((g) => !recent.garments.includes(g));
-      const leastRecent = () => {
-        const age = (g: string) => recent.garments.lastIndexOf(g);
-        const oldest = Math.min(...pool.map(age));
-        return pool.filter((g) => age(g) === oldest);
+      // Rank every option: the aesthetic's and occasion's words (signature pieces), the Kibbe
+      // silhouette (fit, structure, line, length; a piece past the type's limits is recut, so it's
+      // scored as recut), the essence finish (detail, edge, texture, vibes), the occasion's
+      // formality band, how close its formality sits to the pieces already chosen, and how recently
+      // it was shown. Freshness is part of the score, not a filter after it: a filter only picked
+      // among the few top scorers, so a session cycled the same handful of pieces (a Y2K run used 21
+      // of its 38). The keep-window is wide enough that every option that suits the look gets turns.
+      const age = (g: string) => {
+        const at = recent.garments.lastIndexOf(g);
+        return at < 0 ? Infinity : recent.garments.length - at;
       };
-      const option = like ? like.toLowerCase() : pick(rng, unseen.length ? unseen : leastRecent());
+      // Shown in the last look costs most, fading over the next few looks; never-shown costs nothing
+      const staleness = (g: string) => (age(g) === Infinity ? 0 : Math.max(0, 1.6 - age(g) * 0.12));
+      // Was a straw-type bag in either of the last two looks? (about 6 pieces per look)
+      const recentStrawBag = recent.garments.slice(-12).some((g) => STRAW_BAG.test(g));
+      if (!liked && pool.length > 1) {
+        const chosenTraits = items.map((i) => traitsOf(i.slot, [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ')));
+        const chosenFormality = chosenTraits.length ? chosenTraits.reduce((s, t) => s + t.formality, 0) / chosenTraits.length : null;
+        // Each option is scored as it will be worn: recut to the type's limits, and in the Kibbe
+        // fabric it would get. A plain "midi skirt" becomes fluid viscose for a Soft Natural, while a
+        // plaid or corduroy skirt keeps its firm cloth, so the two must be compared as finished pieces.
+        const asWorn = (g: string) => {
+          const r = recutFor(piece.slot, g, silhouette.hardLimits, style?.silhouette) ?? g;
+          const bare = fabricGuide && !SLIP.test(r) ? r.replace(KIBBE_OVERRIDABLE, '').trim() : r;
+          const fam = fabricGuide && !NAMES_FABRIC.test(bare) ? fabricFamily(piece.slot, bare) : null;
+          const fabric = fam && fabricGuide ? fabricsFor(fabricGuide, fam)[0] : null;
+          return fabric ? `${fabric} ${bare}` : bare;
+        };
+        const scoreOf = (g: string) => {
+          const t = traitsOf(piece.slot, asWorn(g));
+          const clothing = /^(Top|Bottom|Main piece|Layer)$/.test(piece.slot);
+          let s = guideScore(guides, g) * 0.8;
+          if (clothing) s += axisFit(t, silhouette.targets) * 2.5 - (breaksLimit(t, silhouette.hardLimits) ? 1.5 : 0);
+          s += axisFit(t, sp.finish.targets) * (clothing ? 1.5 : 2.5);
+          s += [...t.vibes].filter((v) => sp.finish.vibes.includes(v)).length * 0.25;
+          // The occasion's formality band: outside it costs, more the further out
+          const out = t.formality < formalityLow ? formalityLow - t.formality : t.formality > formalityHigh ? t.formality - formalityHigh : 0;
+          s -= out * (clothing || piece.slot === 'Shoes' ? 1 : 0.4);
+          // Formality close to what's already chosen: no pointed mules under a graphic tee
+          if (chosenFormality !== null) s -= Math.max(0, Math.abs(t.formality - chosenFormality) - 0.6) * (piece.slot === 'Shoes' ? 1.2 : 0.8);
+          // The look's fabric season: a summer-light piece in a winter look (or back) costs
+          if (t.warmth * lookWarmth < -0.5) s -= 0.8;
+          // Straw, woven and basket bags read as one bag in a photo, whatever each is called; after
+          // one is shown, the next couple of looks prefer a different kind of bag
+          if (piece.slot === 'Bag' && STRAW_BAG.test(g) && recentStrawBag) s -= 2;
+          return s - staleness(g);
+        };
+        const scored = pool.map((g) => ({ g, n: scoreOf(g) }));
+        const best = Math.max(...scored.map((s) => s.n));
+        pool = scored.filter((s) => s.n >= best - 1.2).map((s) => s.g);
+      }
+      // Among what's left, never-shown pieces first, then the one shown longest ago
+      const oldest = Math.max(...pool.map(age));
+      const option = like ? like.toLowerCase() : pick(rng, pool.filter((g) => age(g) === oldest || age(g) === Infinity));
       let garment = option;
 
       // Jeans suit every type; Kibbe decides the cut and the denim (weight, stretch, hand).
@@ -631,13 +875,25 @@ export function generateOutfits(
       // Cohesion with the pieces already chosen also covers words added below: a jean cut
       // ("barrel-leg") or a Kibbe fabric ("velvet") can't create a second loose or statement piece
       const chosenSoFar = items.map((i) => ({ slot: i.slot, text: [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ') }));
-      const fits = (text: string) => liked || fitsTheLook(piece.slot, text, chosenSoFar);
+      const fits = (text: string) => liked || fitsTheLook(piece.slot, text, chosenSoFar, style?.id);
+      // The aesthetic's silhouette wins over Kibbe: a jean cut, recut or fabric never takes the piece
+      // further outside it (a streetwear baggy jean doesn't become a cropped skinny flare)
+      const inStyle = (from: string, to: string) => !pushesPast(style?.silhouette, traitsOf(piece.slot, from), traitsOf(piece.slot, to));
       const isJeans = !liked && !!jeansSpec && JEANS.test(garment);
-      const jeanCuts = jeansSpec?.cuts.filter(allowedWord) ?? [];
+      const jeanCuts = (jeansSpec?.cuts.filter(allowedWord) ?? []).filter((c) => inStyle(garment, `${c} jeans`));
       const fittingCuts = jeanCuts.filter((c) => fits(`${c} jeans`));
-      if (isJeans && jeanCuts.length) garment = `${pick(rng, fittingCuts.length ? fittingCuts : jeanCuts)} jeans`;
+      const recutJeans = isJeans && jeanCuts.length > 0;
+      if (recutJeans) garment = `${pick(rng, fittingCuts.length ? fittingCuts : jeanCuts)} jeans`;
       // Built-in hem words ("midi skirt") follow the Body Matrix length
       if (bodyMatrix && !liked) garment = retuneLength(bodyMatrix, piece.slot, garment, pickFn, allowedWord);
+      // Kibbe recut: a piece past the primary type's silhouette limits keeps its identity and gets
+      // the type's cut ("oversized band tee" → "fitted band tee" for a Romantic, "maxi" → "midi"
+      // for a Gamine) instead of being removed from the look. Jeans whose Kibbe cuts all fall
+      // outside the aesthetic keep their own cut and are recut like any piece.
+      if (!liked && !recutJeans) {
+        const recut = recutFor(piece.slot, garment, silhouette.hardLimits, style?.silhouette);
+        if (recut && allowedWord(recut)) garment = recut;
+      }
 
       // Kibbe owns fabric: a generic fabric word in the formula ("silk blouse") yields to the
       // user's Kibbe fabric. Liked garments, structural materials (denim, leather) and slip
@@ -646,17 +902,24 @@ export function generateOutfits(
       const family = fabricGuide && !liked && !NAMES_FABRIC.test(garment) ? fabricFamily(piece.slot, garment) : null;
       // Fabric is checked together with the garment name, so a phrase dislike like "silk
       // blouse" also rules out a silk fabric on a plain "blouse"
-      const fabricOptions = (isJeans && jeansSpec ? jeansSpec.denim : family && fabricGuide ? fabricsFor(fabricGuide, family) : []).filter(
+      const fabricOptions = (recutJeans && jeansSpec ? jeansSpec.denim : family && fabricGuide ? fabricsFor(fabricGuide, family) : []).filter(
         (f) => allowedWord(f) && allowedWord(`${f} ${garment}`),
       );
-      // Prefer a fabric that doesn't add a second statement (velvet blazer over a velvet dress)
+      // Prefer a fabric that doesn't add a second statement (velvet blazer over a velvet dress) and
+      // that suits the look's season (no linen trousers under a brushed wool cardigan)
       const calmFabrics = fabricOptions.filter((f) => fits(`${f} ${garment}`));
-      const fabric = fabricOptions.length ? pick(rng, calmFabrics.length ? calmFabrics : fabricOptions) : null;
+      const inSeason = (fs: string[]) => fs.filter((f) => traitsOf(piece.slot, `${f} ${garment}`).warmth * lookWarmth >= -0.3);
+      // ...and that keeps the aesthetic's silhouette (no fluid viscose on old money's tailored trousers)
+      const styled = (fs: string[]) => (fs.some((f) => inStyle(garment, `${f} ${garment}`)) ? fs.filter((f) => inStyle(garment, `${f} ${garment}`)) : fs);
+      const fabricChoices = [inSeason(styled(calmFabrics)), styled(calmFabrics), inSeason(styled(fabricOptions)), styled(fabricOptions)].find((fs) => fs.length) ?? [];
+      const fabric = fabricChoices.length ? pick(rng, fabricChoices) : null;
 
-      // Shoes and bags take the leather color whatever role the recipe gave them, so they match
-      // each other; only pieces that are actually metallic (metallic sandals) keep the metal tone
+      // Shoes and bags take their leather colors whatever role the recipe gave them (the same color
+      // or two that pair); only pieces that are actually metallic (metallic sandals) keep the metal tone.
+      // Sneakers, canvas shoes and canvas or nylon bags aren't leather: see canvasColor.
       const metallic = /\b(metallic|sequin|beaded|chain)\b/i.test(garment);
       const role = /^(Shoes|Bag)$/.test(piece.slot) && piece.role !== 'none' ? (metallic ? 'metal' : 'leather') : piece.role;
+      const nonLeather = (piece.slot === 'Shoes' && NON_LEATHER_SHOE.test(garment)) || (piece.slot === 'Bag' && NON_LEATHER_BAG.test(garment));
       // Self-colored pieces (straw tote, striped tee, sunglasses) keep their name as is; they
       // still get a display swatch for the card, flagged so the prompt adds no color word
       const ownColor = role === 'none' || SELF_COLORED.test(garment);
@@ -665,9 +928,11 @@ export function generateOutfits(
           ? ownSwatch(garment, plan.metal)
           : DENIM.test(garment)
             ? wash
-            : LEATHERY.test(garment)
-              ? plan.leather
-              : plan[role];
+            : nonLeather
+              ? canvasColor(plan.base, items.map((i) => i.color))
+              : role === 'leather' || LEATHERY.test(garment)
+                ? leatherFor(piece.slot)
+                : plan[role];
 
       const influences: string[] = [];
       if (style) influences.push(`Aesthetic: ${style.label}`);
@@ -697,7 +962,7 @@ export function generateOutfits(
       if (cut.length && bodyMatrix) influences.push(`Body Matrix: ${bodyMatrix.label}`);
       if (!ownColor && season) influences.push(`Color: ${seasons.map((s) => s.label).join(' + ')}`);
 
-      const query = [...lookMods, ownColor ? null : color.name.toLowerCase(), fabric, ...cut.filter((c) => !c.startsWith('with ')), garment, sleeve ? `with ${sleeve}` : null, 'women']
+      const query = [...lookMods, ownColor ? ownColorWord(garment, color) : color.name.toLowerCase(), fabric, ...cut.filter((c) => !c.startsWith('with ')), garment, sleeve ? `with ${sleeve}` : null, 'women']
         .filter((w) => w && !violatesDislikes(w, banned))
         .join(' ');
 
@@ -726,9 +991,12 @@ export function generateOutfits(
       const text = (i: ItemSpec) => [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ');
       const isSignature = (i: ItemSpec) => signature.test(text(i));
       const CLOTHING = ['Top', 'Main piece', 'Bottom', 'Layer'];
-      // Swap the first plain piece in `slots` (in order) for a signature option; false if none fits
+      // Swap the first plain piece in `slots` (in order) for a signature option; false if none fits.
+      // Each slot is swapped at most once, so the loop below always ends.
+      const swapped = new Set<string>();
       const swapIn = (slots: string[]): boolean => {
         for (const slot of slots) {
+          if (swapped.has(slot)) continue;
           const idx = items.findIndex((i) => i.slot === slot && !i.liked && !isSignature(i));
           const piece = formula.pieces.find((p) => p.slot === slot);
           if (idx < 0 || !piece) continue;
@@ -738,28 +1006,52 @@ export function generateOutfits(
           // (a satin dress swapped in next to trainers that were chosen for a jersey dress)
           const stillFits = (o: string) => {
             const look = items.map((it, j) => ({ slot: it.slot, text: j === idx ? o : text(it) }));
-            return look.every((c, j) => j === idx || fitsTheLook(c.slot, c.text, look.filter((_, k) => k !== j)));
+            return look.every((c, j) => j === idx || fitsTheLook(c.slot, c.text, look.filter((_, k) => k !== j), style.id));
           };
+          // A recut can drop the signature word ("ruffle midi dress" → "midi dress" for a Dramatic),
+          // so only options still signature after the recut count, and each slot is swapped once
+          const recutOf = (o: string) => {
+            const r = recutFor(slot, o, silhouette.hardLimits, style.silhouette);
+            return r && allowedWord(r) ? r : o;
+          };
+          // A long-sleeve dress never ends up under a blazer, coat or jacket (split sleeves in the photo)
+          const sleeveClash = (o: string) =>
+            (slot === 'Main piece' && LONG_SLEEVE_DRESS.test(o) && items.some((i) => i.slot === 'Layer' && TAILORED_LAYER.test(i.label))) ||
+            (slot === 'Layer' && TAILORED_LAYER.test(o) && items.some((i) => i.slot === 'Main piece' && LONG_SLEEVE_DRESS.test(i.label)));
           const fitting = piece.options.filter(
-            (o) => signature.test(o) && garmentOk(o) && !(othersDenim && CLOTHING.includes(slot) && DENIM_LOOK.test(o)) && fitsTheLook(slot, o, others) && stillFits(o),
+            (o) => signature.test(recutOf(o)) && garmentOk(o) && !(othersDenim && CLOTHING.includes(slot) && DENIM_LOOK.test(o)) && !sleeveClash(o) && fitsTheLook(slot, o, others, style.id) && stillFits(o),
           );
           if (!fitting.length) continue;
           // Random among the fitting options (unseen ones first), so one piece isn't pinned into every look
           const fresh = fitting.filter((o) => !recent.garments.includes(o));
-          const option = pick(rng, fresh.length ? fresh : fitting);
-          // The new piece keeps the old one's color role; its fabric and cut are dropped since
-          // they were chosen for a different garment, and a self-colored name loses the palette color
-          const ownColor = SELF_COLORED.test(option);
+          const picked = pick(rng, fresh.length ? fresh : fitting);
+          const label = recutOf(picked);
+          // The new piece takes its recipe piece's color role, as when the slot was first filled (a
+          // jeans-to-trousers swap must not keep the wash); fabric and cut are dropped since they were
+          // chosen for a different garment, and a self-colored name loses the palette color. Shoes and
+          // bags keep their slot color (leather, or white/black for sneakers and canvas).
+          const ownColor = SELF_COLORED.test(label);
+          const footwear = /^(Shoes|Bag)$/.test(slot);
+          const nonLeather = (slot === 'Shoes' && NON_LEATHER_SHOE.test(label)) || (slot === 'Bag' && NON_LEATHER_BAG.test(label));
+          const color = ownColor
+            ? ownSwatch(label, plan.metal)
+            : DENIM.test(label)
+              ? wash
+              : footwear
+                ? nonLeather ? canvasColor(plan.base, items.filter((_, j) => j !== idx).map((i) => i.color)) : leatherFor(slot)
+                : LEATHERY.test(label) ? plan.leather
+                  : piece.role === 'base' || piece.role === 'second' || piece.role === 'accent' ? plan[piece.role] : items[idx].color;
           items[idx] = {
             ...items[idx],
-            label: option,
-            option,
+            label,
+            option: picked,
             fabric: null,
             cut: [],
             ownColor,
-            color: ownColor ? ownSwatch(option, plan.metal) : DENIM.test(option) ? wash : LEATHERY.test(option) ? plan.leather : items[idx].color,
-            query: [...lookMods, ownColor ? null : items[idx].color.name.toLowerCase(), option, 'women'].filter(Boolean).join(' '),
+            color,
+            query: [...lookMods, ownColor ? ownColorWord(label, color) : color.name.toLowerCase(), label, 'women'].filter((w) => w && !violatesDislikes(w, banned)).join(' '),
           };
+          swapped.add(slot);
           return true;
         }
         return false;
@@ -799,6 +1091,100 @@ export function generateOutfits(
       printedTee.cut = [...printedTee.cut.filter((c) => !length.test(c)), 'tucked-in'];
     }
 
+    // Pieces of a set (velour hoodie and track pants, a suit's blazer and trousers, a matching knit
+    // set) share one color: the later piece takes the earlier one's. A self-colored piece keeps its
+    // own color, so then the other piece takes it; a pattern swatch can't be matched, so the pair
+    // stays as is. Done before scoring, so the color count and pair math see the result.
+    for (const [a, b] of setPairs(items.map((i) => ({ slot: i.slot, text: [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ') })))) {
+      const [from, to] = items[b].ownColor && !items[a].ownColor ? [items[b], items[a]] : [items[a], items[b]];
+      if (to.ownColor || to.liked || PATTERN_COLORS.test(from.color.name) || from.color.name === to.color.name) continue;
+      to.query = to.query.replace(to.color.name.toLowerCase(), from.color.name.toLowerCase());
+      to.color = from.color;
+    }
+
+    return { formula, plan, items, score: scoreLook(items) };
+    };
+
+    // The whole look, scored as a unit: the type fit of every piece, how close the pieces sit in
+    // formality and season, the occasion's band, the aesthetic's signature pieces, and color harmony
+    // between the clothes. Shoes and bag are judged against the clothes' average formality.
+    const scoreLook = (items: ItemSpec[]): number => {
+      const pieces = items.map((i) => ({ slot: i.slot, t: traitsOf(i.slot, [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ')), item: i }));
+      const clothes = pieces.filter((p) => /^(Top|Bottom|Main piece|Layer)$/.test(p.slot));
+      if (!clothes.length) return -Infinity;
+      const avg = clothes.reduce((s, p) => s + p.t.formality, 0) / clothes.length;
+      let s = 0;
+      // Kibbe silhouette, scaled and capped so it can't swamp the cohesion terms below (see KIBBE_AXIS)
+      s += Math.max(-KIBBE_CAP, clothes.reduce((k, p) => k + axisFit(p.t, silhouette.targets) * KIBBE_AXIS - (breaksLimit(p.t, silhouette.hardLimits) ? KIBBE_LIMIT : 0), 0));
+      // The aesthetic's basic silhouette: each limit needs at least one clothing piece inside it
+      s -= missingSilhouette(style?.silhouette, clothes.map((p) => p.t)).length * 2.5;
+      for (const p of pieces) s += axisFit(p.t, sp.finish.targets) * 1.5 + [...p.t.vibes].filter((v) => sp.finish.vibes.includes(v)).length * 0.15;
+      // Formality: spread among clothes and shoes, the occasion band, accessories near the clothes
+      const forms = pieces.filter((p) => /^(Top|Bottom|Main piece|Layer|Shoes)$/.test(p.slot)).map((p) => p.t.formality);
+      s -= Math.max(0, Math.max(...forms) - Math.min(...forms) - 1) * 1.5;
+      s -= Math.max(0, formalityLow - avg, avg - formalityHigh) * 2;
+      for (const p of pieces.filter((x) => /^(Shoes|Bag)$/.test(x.slot))) s -= Math.max(0, Math.abs(p.t.formality - avg) - 1) * 1.2;
+      // Shoes match the clothes' vibe, not only their average formality: pointed mules or pumps
+      // with cargo pants or a hoodie read wrong even when a satin piece lifts the average
+      const shoes = pieces.find((p) => p.slot === 'Shoes');
+      if (shoes) {
+        const sportyClothes = clothes.some((p) => p.t.vibes.has('sporty') || /\b(cargo|track|joggers|sweatpants|hoodie|sweatshirt|baggy jeans)\b/i.test(p.item.label));
+        const polishedShoes = shoes.t.vibes.has('polished') && shoes.t.formality >= 3.3;
+        const sportyShoes = shoes.t.vibes.has('sporty');
+        const dressyClothes = clothes.some((p) => p.t.formality >= 4);
+        if ((sportyClothes && polishedShoes) || (dressyClothes && sportyShoes)) s -= 2;
+      }
+      // Season: a summer-light piece next to a winter-warm one
+      if (clothes.some((p) => p.t.warmth <= -0.6) && clothes.some((p) => p.t.warmth >= 0.6)) s -= 2;
+      // Aesthetic: signature pieces make the look read as its aesthetic; two is the sweet spot
+      if (style?.prefer) {
+        const sig = items.filter((i) => style.prefer?.test([i.fabric, ...i.cut, i.label].filter(Boolean).join(' '))).length;
+        s += Math.min(sig, 2) * 1.2 - (items.some((i) => /^(Top|Bottom|Main piece|Layer)$/.test(i.slot) && style.prefer?.test(i.label)) ? 0 : 1);
+      }
+      // Color: the clothes' palette colors should sit well side by side
+      const colors = dedupe(items.filter((i) => !i.ownColor && /^(Top|Bottom|Main piece|Layer)$/.test(i.slot)).map((i) => i.color), (c) => c.hex);
+      for (let a = 0; a < colors.length; a++) for (let b = a + 1; b < colors.length; b++) s += Math.min(0, pairScore(colors[a], colors[b])) * 0.3;
+      // Navy shoes or bag under all-light clothes that carry a color (light tan top, butter yellow
+      // skirt, navy boots and bag) is a heavy third color: the look reads busy rather than airy
+      const leatherNavy = items.some((i) => /^(Shoes|Bag)$/.test(i.slot) && NAVY.test(i.color.name));
+      if (leatherNavy && colors.some(isChromatic) && colors.every((c) => hsl(c.hex).l >= 0.5)) s -= 4;
+      // At most four colors in the whole look, shoes, bag, legwear and accessories included. Metal
+      // jewelry doesn't count, a denim wash is one color, and a print whose swatch only names the
+      // pattern (band tee, stripes, flannel) is skipped. Each extra color costs more than the final
+      // pick's 0.75 band, so a five-color look loses to an otherwise equal four-color one.
+      const visible = items.filter((i) => !(i.slot === 'Accessory' && /^(Gold|Silver)$/.test(i.color.name)) && !PATTERN_COLORS.test(i.color.name));
+      s -= Math.max(0, new Set(visible.map((i) => i.color.name.toLowerCase())).size - MAX_COLORS) * 2;
+      // Hard cohesion rules that the slot filters fall back past when nothing fits: shoes in the
+      // clothes' weather and at most two loud pieces. Large enough that any clean candidate wins.
+      const chosen = items.map((i) => ({ slot: i.slot, text: [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ') }));
+      const shoeItem = chosen.find((c) => c.slot === 'Shoes');
+      if (shoeItem && shoeSeasonClash(shoeItem.text, chosen, style?.id)) s -= 6;
+      s -= Math.max(0, chosen.filter((c) => isLoud(c.slot, c.text)).length - MAX_LOUD) * 6;
+      // Shape balance between the halves (see shapeIssues): full on full, skin-tight on skin-tight
+      // outside Y2K and feminine, a cropped top over low-rise, long over long with no waist. Taste,
+      // not a hard rule, but each costs more than the 0.75 band so a balanced look wins a near-tie.
+      const shape = shapeIssues(chosen, style?.id);
+      s -= (shape.volumeBoth ? 2.5 : 0) + (shape.tightBoth ? 1 : 0) + (shape.croppedLowRise ? 2 : 0) + (shape.longOverLong ? 1.5 : 0);
+      // Pieces from one world (see vibeIssues): a strong opposite pair is a hard rule the slot filter
+      // can fall back past, so it costs like one; a soft pair is taste; a shoe, bag or accessory in a
+      // vibe the aesthetic avoids (a casual crossbody in an old-money look at work) costs a little less.
+      const vibe = vibeIssues(chosen, style?.id, occasion.id);
+      s -= vibe.strong.length * 6 + vibe.soft.length * 1.5 + vibe.avoided * 1.2;
+      // Freshness: each piece costs more the more recently it was shown (same scale as the slot
+      // pick). Recipes rotate separately: formulaPool skips the last one and tries unused ones first.
+      s -= items.reduce((sum, i) => {
+        const at = recent.garments.lastIndexOf(i.option);
+        return sum + (at < 0 ? 0 : Math.max(0, 1.6 - (recent.garments.length - at) * 0.12));
+      }, 0) * 0.8;
+      return s;
+    };
+
+    // Build the candidates (recipes take turns, so every recipe in the pool gets tried), keep the
+    // top tier and pick one at random from it, so the best looks win but Generate still varies
+    const built = Array.from({ length: CANDIDATES }, (_, i) => buildCandidate(recipes[i % recipes.length]));
+    const best = Math.max(...built.map((c) => c.score));
+    const { formula, plan, items } = pick(rng, built.filter((c) => c.score >= best - 0.75));
+
     // Palette swatches = the planned colors actually worn, in outfit order
     const palette = dedupe(
       items.filter((i) => !i.ownColor).map((i) => i.color),
@@ -824,6 +1210,7 @@ export function generateOutfits(
       palette,
       items,
       style: style?.id ?? null,
+      kibbe: kibbe[0]?.id ?? null,
       notes: [...(style?.note ? [`${style.label}: ${style.note}`] : []), ...baseNotes],
       dislikes: [...profile.dislikes],
     };

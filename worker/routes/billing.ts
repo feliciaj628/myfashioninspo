@@ -39,10 +39,14 @@ export async function postCheckout(request: Request, env: Env): Promise<Response
         price_data: {
           currency: 'usd',
           unit_amount: pack.priceCents,
-          product_data: { name: `My Fashion Inspo: ${pack.images} images`, description: 'AI outfit images. Never expire.' },
+          // AI as a service, cloud-based, personal use: one of the tax codes Managed Payments accepts
+          product_data: { name: `MyFashionInspo: ${pack.images} images`, description: 'AI outfit images. Never expire.', tax_code: 'txcd_10105001' },
         },
       },
     ],
+    // Stripe is the merchant of record: it calculates, collects and files sales tax/VAT, and handles
+    // fraud and disputes. Whether tax is added on top or included follows the Dashboard tax setting.
+    managed_payments: { enabled: true },
     customer_email: user.email,
     // Who to credit and how much, read back from Stripe (not the browser) when the payment completes
     client_reference_id: user.id,
@@ -64,9 +68,11 @@ async function fulfill(env: Env, stripe: Stripe, sessionId: string): Promise<{ i
   const userId = session.metadata?.userId;
   const pack = IMAGE_PACKS.find((p) => p.id === session.metadata?.packId);
   if (!userId || !pack || userId !== session.client_reference_id) return null;
-  // The amount charged must match the pack, so an old or altered session can't buy a bigger pack
-  if (session.amount_total !== pack.priceCents || session.currency !== 'usd') {
-    console.error('Checkout amount mismatch', sessionId, session.amount_total, pack.priceCents);
+  // The pack price charged (before tax, which Stripe adds per buyer location) must match the pack,
+  // so an old or altered session can't buy a bigger pack. Currency stays USD even when Adaptive
+  // Pricing shows the buyer their local currency.
+  if (session.amount_subtotal !== pack.priceCents || session.currency !== 'usd') {
+    console.error('Checkout amount mismatch', sessionId, session.amount_subtotal, pack.priceCents);
     return null;
   }
   await addCreditsOnce(db, session.id, userId, pack.images);

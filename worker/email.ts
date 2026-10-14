@@ -1,5 +1,5 @@
 // Sends the sign-in code email through Resend. Needs RESEND_API_KEY and EMAIL_FROM
-// ("My Fashion Inspo <login@myfashioninspo.com>", on a domain verified in Resend).
+// ("MyFashionInspo <login@myfashioninspo.com>", on a domain verified in Resend).
 
 import { isProduction, setting, type Env } from './env.js';
 
@@ -22,10 +22,10 @@ export async function sendSignInCode(env: Env, to: string, code: string): Promis
     body: JSON.stringify({
       from,
       to: [to],
-      subject: `${code} is your My Fashion Inspo sign-in code`,
+      subject: `${code} is your MyFashionInspo sign-in code`,
       text: `Your sign-in code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for this, you can ignore this email.`,
       html: `<div style="font-family:system-ui,sans-serif;max-width:420px;margin:auto;padding:24px;color:#1b2430">
-  <p style="margin:0 0 8px">Your My Fashion Inspo sign-in code:</p>
+  <p style="margin:0 0 8px">Your MyFashionInspo sign-in code:</p>
   <p style="font-size:32px;letter-spacing:6px;font-weight:700;margin:0 0 16px">${escapeHtml(code)}</p>
   <p style="color:#5d6b7a;font-size:14px;margin:0">It expires in 10 minutes. If you didn't ask for this, you can ignore this email.</p>
 </div>`,

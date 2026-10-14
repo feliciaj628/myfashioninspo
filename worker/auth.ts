@@ -1,11 +1,14 @@
 // Accounts: sign in with an email address and a 6-digit code sent to it; the first sign-in
-// creates the account. No passwords are stored. A session is a random token kept in an HttpOnly
-// cookie (the page's own scripts can't read it) and looked up in Redis.
+// creates the account and gives it SIGNUP_FREE_IMAGES image credits. No passwords are stored. A
+// session is a random token kept in an HttpOnly cookie (the page's own scripts can't read it) and
+// looked up in Redis.
 //
 // Abuse limits: a code expires after 10 minutes and allows 5 wrong guesses; codes can be sent at
 // most once a minute and 5 times an hour per email, and 10 times an hour per IP address.
 
 import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
+import { SIGNUP_FREE_IMAGES } from '../src/packs.js';
+import { creditKey } from './credits.js';
 import { clientIp } from './env.js';
 import type { Redis } from './redis.js';
 
@@ -66,8 +69,16 @@ entry.attempts = entry.attempts + 1
 redis.call('SET', KEYS[1], cjson.encode(entry), 'KEEPTTL')
 return 0`;
 
-/** Checks the code and, if right, signs the email in: records the account on first sign-in and
- * starts a session. Returns the session token for the cookie. */
+// Records the account on first sign-in and, in the same step, adds its free images, so they're
+// given exactly once even if two sign-ins race. Later sign-ins change nothing.
+const CREATE = `
+if redis.call('HSETNX', KEYS[1], 'createdAt', ARGV[1]) == 1 then
+  redis.call('INCRBY', KEYS[2], ARGV[2])
+end
+return 0`;
+
+/** Checks the code and, if right, signs the email in: creates the account (with its free images)
+ * on first sign-in and starts a session. Returns the session token for the cookie. */
 export async function verifySignInCode(db: Redis, email: string, code: string, secret: string): Promise<{ ok: true; token: string; user: User } | Failure> {
   if (!/^\d{6}$/.test(code)) return { ok: false, error: 'Enter the 6-digit code from the email.', status: 400 };
   const result = Number(await db.command('EVAL', CHECK, 1, `auth:code:${sha256(email)}`, sha256(`${email}:${code}`), MAX_CODE_ATTEMPTS));
@@ -77,8 +88,7 @@ export async function verifySignInCode(db: Redis, email: string, code: string, s
   const user: User = { id: userIdFor(email, secret), email };
   const token = randomBytes(32).toString('base64url');
   await db.pipeline([
-    // First sign-in records when the account was created; later ones leave it alone
-    ['HSETNX', `user:${user.id}`, 'createdAt', new Date().toISOString()],
+    ['EVAL', CREATE, 2, `user:${user.id}`, creditKey(user.id), new Date().toISOString(), SIGNUP_FREE_IMAGES],
     ['HSET', `user:${user.id}`, 'email', email],
     ['SET', `session:${sha256(token)}`, JSON.stringify(user), 'EX', SESSION_TTL_SECONDS],
   ]);

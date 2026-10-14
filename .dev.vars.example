@@ -16,9 +16,12 @@ DAILY_IMAGE_LIMIT_SITE=
 # Optional: comma-separated account emails with unlimited images (your own, for testing)
 UNLIMITED_IMAGE_EMAILS=
 
+# Optional: comma-separated account emails allowed to use the private /rate page
+RATER_EMAILS=
+
 # Sign-in code emails (Resend). Leave empty locally: codes print to the dev console instead.
 RESEND_API_KEY=
-EMAIL_FROM=My Fashion Inspo <login@myfashioninspo.com>
+EMAIL_FROM=MyFashionInspo <login@myfashioninspo.com>
 
 # Image packs (Stripe test keys while developing)
 STRIPE_SECRET_KEY=

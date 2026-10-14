@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ModelSize, Outfit } from '../types.js';
 import { OCCASIONS, STYLES } from '../styleData.js';
 import { imageRequestFor } from '../outfitImage.js';
-import { DailyLimitError, lensUrl, outfitImageLink } from '../imageClient.js';
+import { DailyLimitError, outfitImageLink } from '../imageClient.js';
+import { SIGNUP_FREE_IMAGES } from '../packs.js';
 import { ReportImage } from './ReportImage';
 
 /** Renders take 10-40s; give up after this long */
@@ -28,13 +29,22 @@ function describe(item: Outfit['items'][number]): string {
     .join(' ');
 }
 
-/** `onBuy` is set when the site sells image packs; `onImageUsed` lets the header refresh the
- * images-left count after a new image loads. */
-export function OutfitCard({ outfit, modelSize, onBuy, onImageUsed }: { outfit: Outfit; modelSize: ModelSize; onBuy?: () => void; onImageUsed?: () => void }) {
+/** `onBuy` is set when the site sells image packs; `onSignUp` while the visitor is signed out of a
+ * site that takes sign-ins; `onImageUsed` lets the header refresh the images-left count after a
+ * new image loads. */
+export function OutfitCard({ outfit, modelSize, onBuy, onSignUp, onImageUsed }: { outfit: Outfit; modelSize: ModelSize; onBuy?: () => void; onSignUp?: () => void; onImageUsed?: () => void }) {
   const rules = outfit.notes;
   const request = useMemo(() => imageRequestFor(outfit, modelSize), [outfit, modelSize]);
   const [image, setImage] = useState<ImageState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+
+  // Signing in from the "no images" prompt brings the account's images: ask again right away
+  const signedOut = !!onSignUp;
+  const [wasSignedOut, setWasSignedOut] = useState(signedOut);
+  if (wasSignedOut !== signedOut) {
+    setWasSignedOut(signedOut);
+    if (!signedOut && image.status === 'limit') setAttempt((a) => a + 1);
+  }
 
   // Get the signed link; the <img> below then loads it and reports when it's done
   useEffect(() => {
@@ -80,15 +90,28 @@ export function OutfitCard({ outfit, modelSize, onBuy, onImageUsed }: { outfit: 
           )}
           {image.status === 'limit' && (
             <div className="image-placeholder" role="status">
-              <strong>{image.limit === 'unavailable' ? 'Images are paused' : 'No free images left today'}</strong>
-              <span>{image.message}</span>
-              {/* Bought images work even after the free ones (or the site's daily share) run out */}
-              {onBuy && image.limit !== 'unavailable' && (
+              {onSignUp && image.limit !== 'unavailable' ? (
+                // Signed out: a new account starts with free images, so that's the way to keep going
                 <>
-                  <span>Buy a pack to keep going now, or come back tomorrow for more free images.</span>
-                  <button type="button" className="primary" onClick={onBuy}>
-                    Buy images
+                  <strong>Get {SIGNUP_FREE_IMAGES} free images</strong>
+                  <span>Sign up with your email to get {SIGNUP_FREE_IMAGES} free images. No password needed.</span>
+                  <button type="button" className="primary" onClick={onSignUp}>
+                    Sign up
                   </button>
+                </>
+              ) : (
+                <>
+                  <strong>{image.limit === 'unavailable' ? 'Images are paused' : image.limit === 'paid-only' ? 'Images come in packs' : 'No free images left today'}</strong>
+                  <span>{image.message}</span>
+                  {/* Bought images work even after the free ones (or the site's daily share) run out */}
+                  {onBuy && image.limit !== 'unavailable' && (
+                    <>
+                      {image.limit !== 'paid-only' && <span>Buy a pack to keep going now, or come back tomorrow for more free images.</span>}
+                      <button type="button" className="primary" onClick={onBuy}>
+                        Buy images
+                      </button>
+                    </>
+                  )}
                 </>
               )}
               <button type="button" className="link-button" onClick={() => setAttempt((a) => a + 1)}>
@@ -125,17 +148,7 @@ export function OutfitCard({ outfit, modelSize, onBuy, onImageUsed }: { outfit: 
           )}
           {image.status === 'loaded' && (
             <figcaption>
-              <span>
-                AI-generated
-                {lensUrl(image.src) && (
-                  <>
-                    {' · '}
-                    <a href={lensUrl(image.src)!} target="_blank" rel="noreferrer">
-                      Find similar on Google Lens
-                    </a>
-                  </>
-                )}
-              </span>
+              <span>AI-generated</span>
               {/* Keyed by look and model size, so a new image starts with a fresh, closed form */}
               <ReportImage
                 key={`${outfit.id}-${modelSize}`}
@@ -158,8 +171,12 @@ export function OutfitCard({ outfit, modelSize, onBuy, onImageUsed }: { outfit: 
                 <span className="piece-name">
                   <span className="dot" style={{ background: item.color.hex }} aria-hidden="true" />
                   <span>
-                    {!item.ownColor && <span className="piece-color">{item.color.name} </span>}
-                    {describe(item)}
+                    {/* Google Shopping for this exact piece. Lens can't be linked to: Google stopped
+                        loading images passed to it by URL, so it opened to an empty page. */}
+                    <a className="piece-shop" href={`https://www.google.com/search?udm=28&q=${encodeURIComponent(item.query)}`} target="_blank" rel="noreferrer" title="Shop similar on Google">
+                      {!item.ownColor && <span className="piece-color">{item.color.name} </span>}
+                      {describe(item)}
+                    </a>
                   </span>
                 </span>
               </li>
