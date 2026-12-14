@@ -195,10 +195,6 @@ a:focus-visible {
  * tabs underlined at the bar's bottom edge, with Buy as a plain link at the right. The actions box
  * dissolves (display: contents) so its buttons can sit in different rows. */
 @media (max-width: 640px) {
-  :root {
-    --gutter: 1.25rem;
-  }
-
   .navbar-inner {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
