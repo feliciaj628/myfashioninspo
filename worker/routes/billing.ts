@@ -1,29 +1,26 @@
 // Image packs, paid through Stripe Checkout:
 //   POST /api/checkout       { packId }  — signed in only; returns the Stripe payment page URL
-//   POST /api/stripe-webhook             — Stripe's payment events; adds the pack's credits
+//   POST /api/stripe-webhook             — Stripe's events: payments add the pack's credits;
+//                                          refunds and disputes take them back (charge.refunded,
+//                                          charge.dispute.created)
 //   POST /api/checkout/confirm { sessionId } — called when the buyer lands back on the site, so
 //                                           credits show right away even if the webhook is slow
-// Credits are added at most once per payment (see credits.ts), whichever of the last two arrives
-// first. The price always comes from src/packs.ts on the server, never from the browser.
+// Credits are added at most once per payment (see credits.ts), whichever of the payment event and
+// the confirm arrives first. The price always comes from src/packs.ts on the server, never from the browser.
 
-import Stripe from 'stripe';
-import { IMAGE_PACKS } from '../../src/packs.js';
+import { IMAGE_PACKS } from '../../src/shared/packs.js';
 import { currentUser } from '../auth.js';
-import { addCreditsOnce } from '../credits.js';
+import { addCreditsOnce, recordPurchase, takeBackCredits } from '../credits.js';
 import { setting, type Env } from '../env.js';
 import { redis } from '../redis.js';
-
-const stripeFor = (env: Env) => {
-  const key = setting(env, 'STRIPE_SECRET_KEY');
-  return key ? new Stripe(key, { httpClient: Stripe.createFetchHttpClient() }) : null;
-};
+import { stripe, verifyStripeEvent, type CheckoutSession, type Stripe } from '../stripe.js';
 
 const notSetUp = () => Response.json({ error: 'Buying images is not set up on this site yet.' }, { status: 503 });
 
 export async function postCheckout(request: Request, env: Env): Promise<Response> {
-  const stripe = stripeFor(env);
+  const api = stripe(env);
   const db = redis(env);
-  if (!stripe || !db) return notSetUp();
+  if (!api || !db) return notSetUp();
   const user = await currentUser(db, request);
   if (!user) return Response.json({ error: 'Sign in to buy images.' }, { status: 401 });
   const body = (await request.json().catch(() => null)) as { packId?: unknown } | null;
@@ -31,7 +28,8 @@ export async function postCheckout(request: Request, env: Env): Promise<Response
   if (!pack) return Response.json({ error: 'Unknown image pack.' }, { status: 400 });
 
   const origin = new URL(request.url).origin;
-  const session = await stripe.checkout.sessions.create({
+  // A Stripe error throws, and index.ts answers "Something went wrong. Please try again."
+  const session = await api.request<CheckoutSession>('POST', '/v1/checkout/sessions', {
     mode: 'payment',
     line_items: [
       {
@@ -51,18 +49,18 @@ export async function postCheckout(request: Request, env: Env): Promise<Response
     // Who to credit and how much, read back from Stripe (not the browser) when the payment completes
     client_reference_id: user.id,
     metadata: { userId: user.id, packId: pack.id, images: String(pack.images) },
-    success_url: `${origin}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/?checkout=cancelled`,
+    success_url: `${origin}/create?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/create?checkout=cancelled`,
   });
   return Response.json({ url: session.url });
 }
 
 /** Adds a completed session's credits, once. Returns the number of images in the pack, or null if
  * the session isn't a paid image-pack purchase. */
-async function fulfill(env: Env, stripe: Stripe, sessionId: string): Promise<{ images: number; userId: string } | null> {
+async function fulfill(env: Env, api: Stripe, sessionId: string): Promise<{ images: number; userId: string } | null> {
   const db = redis(env);
   if (!db) throw new Error('Redis is not configured');
-  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  const session = await api.request<CheckoutSession>('GET', `/v1/checkout/sessions/${encodeURIComponent(sessionId)}`);
   // Card payments are 'paid' on completion; slower methods arrive later as async_payment_succeeded
   if (session.payment_status !== 'paid') return null;
   const userId = session.metadata?.userId;
@@ -75,45 +73,56 @@ async function fulfill(env: Env, stripe: Stripe, sessionId: string): Promise<{ i
     console.error('Checkout amount mismatch', sessionId, session.amount_subtotal, pack.priceCents);
     return null;
   }
-  await addCreditsOnce(db, session.id, userId, pack.images);
+  // Which account this payment credited, so a refund or dispute can take the credits back
+  const paymentIntent = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+  if (paymentIntent) await recordPurchase(db, paymentIntent, userId, pack.images);
+  // Marks the Checkout Session as credited, so a repeated event adds nothing
+  await addCreditsOnce(db, `paid:${session.id}`, userId, pack.images);
   return { images: pack.images, userId };
 }
 
 export async function postStripeWebhook(request: Request, env: Env): Promise<Response> {
-  const stripe = stripeFor(env);
+  const api = stripe(env);
   const webhookSecret = setting(env, 'STRIPE_WEBHOOK_SECRET');
-  if (!stripe || !webhookSecret) return new Response('Not set up', { status: 503 });
+  if (!api || !webhookSecret) return new Response('Not set up', { status: 503 });
   // The signature covers the exact raw body, so it's read as text before anything parses it
   const payload = await request.text();
-  let event: Stripe.Event;
+  const event = await verifyStripeEvent(payload, request.headers.get('stripe-signature') ?? '', webhookSecret);
+  if (!event) return new Response('Invalid signature', { status: 400 });
   try {
-    event = await stripe.webhooks.constructEventAsync(payload, request.headers.get('stripe-signature') ?? '', webhookSecret, undefined, Stripe.createSubtleCryptoProvider());
-  } catch {
-    return new Response('Invalid signature', { status: 400 });
-  }
-  if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
-    try {
-      await fulfill(env, stripe, event.data.object.id);
-    } catch (e) {
-      // A 500 makes Stripe retry later; adding credits is safe to repeat
-      console.error('Fulfillment failed', e);
-      return new Response('Fulfillment failed', { status: 500 });
+    if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
+      await fulfill(env, api, event.data.object.id);
+    } else if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
+      // Refunds take back the refunded share of the images; a dispute takes back all of them
+      const db = redis(env);
+      if (!db) throw new Error('Redis is not configured');
+      const obj = event.data.object;
+      const pi = typeof obj.payment_intent === 'string' ? obj.payment_intent : obj.payment_intent?.id;
+      const share = event.type === 'charge.refunded' ? event.data.object.amount_refunded / Math.max(1, event.data.object.amount) : 1;
+      if (pi) {
+        const removed = await takeBackCredits(db, pi, share);
+        console.log(`${event.type}: took back ${removed} credits for ${pi}`);
+      }
     }
+  } catch (e) {
+    // A 500 makes Stripe retry later; every step is safe to repeat
+    console.error('Stripe event failed', event.type, e);
+    return new Response('Event failed', { status: 500 });
   }
   return new Response('ok');
 }
 
 export async function postCheckoutConfirm(request: Request, env: Env): Promise<Response> {
-  const stripe = stripeFor(env);
+  const api = stripe(env);
   const db = redis(env);
-  if (!stripe || !db) return notSetUp();
+  if (!api || !db) return notSetUp();
   const user = await currentUser(db, request);
   if (!user) return Response.json({ error: 'Sign in to see your images.' }, { status: 401 });
   const body = (await request.json().catch(() => null)) as { sessionId?: unknown } | null;
   const sessionId = typeof body?.sessionId === 'string' && /^cs_[\w]{10,200}$/.test(body.sessionId) ? body.sessionId : null;
   if (!sessionId) return Response.json({ error: 'Unknown purchase.' }, { status: 400 });
   try {
-    const done = await fulfill(env, stripe, sessionId);
+    const done = await fulfill(env, api, sessionId);
     // Only the buyer can confirm their own purchase
     if (!done || done.userId !== user.id) return Response.json({ pending: true });
     return Response.json({ images: done.images });

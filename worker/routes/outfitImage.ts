@@ -8,8 +8,8 @@
 // images first, then paid credits); unsigned or edited links are rejected before anything is
 // rendered, so the Pollinations key can only ever draw this site's outfits.
 
-import { buildPrompt, IMAGE_MODEL, IMAGE_SIZE } from '../../src/catalog.js';
-import { parseImageRequest } from '../../src/outfitImage.js';
+import { buildPrompt, IMAGE_MODEL, IMAGE_SIZE } from '../../src/engine/catalog.js';
+import { parseImageRequest } from '../../src/shared/outfitImage.js';
 import { currentUser } from '../auth.js';
 import { setting, type Env } from '../env.js';
 import { readImageLink, signedImagePath } from '../imageLink.js';
@@ -66,28 +66,40 @@ export async function getOutfitImage(request: Request, env: Env, ctx: ExecutionC
   // Pollinations takes the prompt in its path; this call runs server to server with the key in a
   // header, so the prompt never reaches the visitor's URL bar, history or the site's logs
   const params = new URLSearchParams({ model: IMAGE_MODEL, width: String(IMAGE_SIZE.width), height: String(IMAGE_SIZE.height), seed: String(seed), nologo: 'true' });
-  let upstream: Response;
-  try {
-    upstream = await fetch(`${UPSTREAM}/${encodeURIComponent(prompt)}?${params}`, {
-      headers: { authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
-  } catch {
-    await quota.refund();
-    return new Response('The image generator took too long', { status: 504, headers: NO_STORE });
-  }
-  if (!upstream.ok) {
-    // A failed render doesn't use up the visitor's allowance
-    await quota.refund();
-    // Status only: the upstream body can echo the prompt back
-    console.error('Pollinations image failed', upstream.status);
-    return new Response('The image generator returned an error', { status: upstream.status === 402 || upstream.status === 429 ? upstream.status : 502, headers: NO_STORE });
-  }
-  const image = new Response(upstream.body, {
-    status: 200,
-    headers: { 'content-type': upstream.headers.get('content-type') ?? 'image/jpeg', 'cache-control': CACHE_FOREVER },
-  });
-  // Store a copy for next time without making this visitor wait for it
-  ctx.waitUntil(cache.put(cacheKey, image.clone()));
-  return image;
+  // The render, its refund on failure and the cache copy run as one task kept alive with waitUntil:
+  // if the visitor leaves or clicks Generate again mid-render, the Worker would otherwise stop with
+  // the image taken but neither delivered, cached nor refunded. The bytes are read in full so the
+  // copy can be stored even if nobody is left to stream them to.
+  const render = (async (): Promise<Response> => {
+    let upstream: Response;
+    try {
+      upstream = await fetch(`${UPSTREAM}/${encodeURIComponent(prompt)}?${params}`, {
+        headers: { authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
+    } catch {
+      await quota.refund();
+      return new Response('The image generator took too long', { status: 504, headers: NO_STORE });
+    }
+    if (!upstream.ok) {
+      // A failed render doesn't use up the visitor's allowance
+      await quota.refund();
+      // Status only: the upstream body can echo the prompt back
+      console.error('Pollinations image failed', upstream.status);
+      return new Response('The image generator returned an error', { status: upstream.status === 402 || upstream.status === 429 ? upstream.status : 502, headers: NO_STORE });
+    }
+    const bytes = await upstream.arrayBuffer().catch(() => null);
+    if (!bytes) {
+      await quota.refund();
+      return new Response('The image generator returned an error', { status: 502, headers: NO_STORE });
+    }
+    // Only images are served or cached for a year, whatever the upstream says
+    const type = upstream.headers.get('content-type') ?? '';
+    const headers = { 'content-type': type.startsWith('image/') ? type : 'image/jpeg', 'cache-control': CACHE_FOREVER, 'x-content-type-options': 'nosniff' };
+    // Stored for next time without making this visitor wait; waitUntil keeps it running
+    ctx.waitUntil(cache.put(cacheKey, new Response(bytes, { headers })));
+    return new Response(bytes, { headers });
+  })();
+  ctx.waitUntil(render);
+  return render;
 }

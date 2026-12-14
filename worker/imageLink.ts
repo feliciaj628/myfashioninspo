@@ -6,7 +6,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { parseImageRequest, type ImageRequest } from '../src/outfitImage.js';
+import { parseImageRequest, type ImageRequest } from '../src/shared/outfitImage.js';
 
 export const IMAGE_ROUTE = '/api/outfit-image';
 /** Tokens over this size are rejected before decompressing (real ones are ~400 characters) */

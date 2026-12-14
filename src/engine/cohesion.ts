@@ -84,6 +84,21 @@ export function shoeSeasonClash(shoe: string, chosen: Chosen[], styleId?: string
   return w >= WARM_SHOE && clothes.every((c) => c <= SUMMER_CLOTHES) && !bootsOk;
 }
 
+/** Open-toe shoes: tights or socks showing through the straps read as a mistake (floral tights in
+ * strappy sandals). Mules, slingbacks and espadrilles close over the toes, so they're fine. */
+const OPEN_TOE = /\b(sandals?|flip-flops|slides?|thong|peep-toe|open-toe)\b/i;
+/** Socks with sporty slides is a streetwear staple; tights never go with an open toe */
+const SOCKS_WITH_SLIDES_STYLES: Record<string, true> = { streetwear: true };
+
+/** True if the look's legwear sits under open-toe shoes (see OPEN_TOE). Recipes list legwear before
+ * shoes, but either piece may be the one being added, so both are read from `chosen`. */
+export function legwearClash(chosen: Chosen[], styleId?: string | null): boolean {
+  const shoe = chosen.find((c) => c.slot === 'Shoes');
+  const legwear = chosen.find((c) => c.slot === 'Legwear');
+  if (!shoe || !legwear || !OPEN_TOE.test(shoe.text)) return false;
+  return !(!!styleId && SOCKS_WITH_SLIDES_STYLES[styleId] && /\bsocks\b/i.test(legwear.text) && /\bslides?\b/i.test(shoe.text));
+}
+
 /** Set fabrics: a top-half piece and a bottom in the same one read as a set (velour tracksuit, track
  * jacket and track pants, a tweed or corduroy suit), so a second color looks like a near-miss. */
 const SET_FABRIC = /\b(velour|fleece|track|tweed|corduroy|velvet|terry)\b/i;
@@ -216,12 +231,19 @@ const OCCASION_REGISTER: Record<string, Vibe[]> = {
 /** A piece's vibes as the opposites see them: plain leather shoes and bags aren't edgy (see
  * EDGY_ACCESSORY_DETAIL), nor are crafted ones whose detail is embroidery or fringe (an
  * embroidered leather tote is earthy, not hard), and a preppy piece isn't sporty (a polo or tennis
- * sneaker is clubhouse, not gym). */
-function worldVibes(c: Chosen): Set<Vibe> {
+ * sneaker is clubhouse, not gym). Cached per slot and text like traitsOf, since the same pieces are
+ * judged in every candidate look; callers only read the set. */
+const worldVibesCache = new Map<string, Map<string, ReadonlySet<Vibe>>>();
+function worldVibes(c: Chosen): ReadonlySet<Vibe> {
+  let bySlot = worldVibesCache.get(c.slot);
+  if (!bySlot) worldVibesCache.set(c.slot, (bySlot = new Map()));
+  const hit = bySlot.get(c.text);
+  if (hit) return hit;
   const t = traitsOf(c.slot, c.text);
   const vibes = new Set(t.vibes);
   if (/^(Shoes|Bag)$/.test(c.slot) && ((t.axes.detail ?? 0) < EDGY_ACCESSORY_DETAIL || vibes.has('earthy'))) vibes.delete('edgy');
   if (vibes.has('preppy')) vibes.delete('sporty');
+  bySlot.set(c.text, vibes);
   return vibes;
 }
 
@@ -274,6 +296,8 @@ export function fitsTheLook(slot: string, garment: string, chosen: Chosen[], sty
     if (SPORTY_SHOES.test(garment) && clothes.some((c) => dressy(c.text))) return false;
     if (shoeSeasonClash(garment, chosen, styleId)) return false;
   }
+  // No tights or socks under open-toe shoes, whichever of the two is added second
+  if ((slot === 'Shoes' || slot === 'Legwear') && legwearClash([...chosen.filter((c) => c.slot !== slot), { slot, text: garment }], styleId)) return false;
   // Clothes don't mix sporty and dressy pieces either (track pants under a satin top)
   if (isClothing(slot)) {
     const clothes = chosen.filter((c) => isClothing(c.slot));

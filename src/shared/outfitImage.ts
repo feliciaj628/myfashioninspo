@@ -3,10 +3,11 @@
 // catalog and writes the prompt itself (buildPrompt in catalog.ts), so the endpoint can't be used
 // to generate arbitrary pictures on the site's image credits.
 
-import { ENGINE_COLORS } from './engine.js';
-import { FORMULAS } from './formulas.js';
-import { BODY_MATRIX_TYPES, ESSENCES, KIBBE, OCCASIONS, STYLES, type FabricSet } from './styleData.js';
-import { MODEL_SIZES, type ItemSpec, type ModelSize, type Outfit } from './types.js';
+import { ENGINE_COLORS } from '../engine/engine.js';
+import { FORMULAS } from '../engine/formulas.js';
+import { LOOK_ALIKE_WORDS } from '../engine/dislikes.js';
+import { BODY_MATRIX_TYPES, ESSENCES, KIBBE, OCCASIONS, STYLES, type FabricSet } from '../engine/styleData.js';
+import { MODEL_SIZES, SLOT_ORDER, type ItemSpec, type ModelSize, type Outfit } from './types.js';
 
 /** One piece as the server needs it to describe the garment. */
 export type ImagePiece = Pick<ItemSpec, 'slot' | 'label' | 'ownColor' | 'fabric' | 'cut'> & {
@@ -25,14 +26,15 @@ export interface ImageRequest {
   /** primary Kibbe type id: sets the model's frame (height, bone structure, curves); null = none */
   kibbe: string | null;
   pieces: ImagePiece[];
-  /** the user's dislikes, kept out of the backdrop and mood words */
+  /** the user's dislikes: they filter the backdrop and mood words, and only their catalog words
+   * are named in the prompt (see promptExclusions) */
   dislikes: string[];
 }
 
-const SLOTS = new Set(['Top', 'Bottom', 'Main piece', 'Layer', 'Legwear', 'Shoes', 'Bag', 'Accessory']);
+const SLOTS = new Set<string>(SLOT_ORDER);
 const LIMITS = { pieces: 8, cut: 6, vibe: 6, dislikes: 30, label: 160, phrase: 60, likedLabel: 50, likedWords: 6 };
 /** A liked phrase must name a garment kind the engine matches likes on (see GARMENT_SYNONYMS) */
-const GARMENT_KIND = /jacket|blazer|coat|trench|cardigan|jumpsuit|dress|skirt|jean|denim|trouser|pant|boot|sneaker|trainer|heel|pump|sweater|knit|jumper|blouse|shirt|bag|purse|tote|clutch|loafer|jewel|earring|necklace|bracelet|ring|scarf|scarves|sunglasses|watch|belt/i;
+const GARMENT_KIND = /\b(jackets?|blazers?|coats?|trench|cardigans?|jumpsuits?|dress(es)?|skirts?|jeans?|denim|trousers?|pants?|boots?|sneakers?|trainers?|heels?|pumps?|sweaters?|knits?|knitwear|jumpers?|blouses?|shirts?|bags?|purses?|totes?|clutch(es)?|loafers?|jewel(le)?ry|earrings?|necklaces?|bracelets?|rings?|scarf|scarves|sunglasses|watch(es)?|belts?)\b/i;
 const words = (s: string) => s.toLowerCase().split(/[\s-]+/).filter(Boolean);
 
 /** Everything the engine can put into a piece, collected from the catalog once. */
@@ -81,7 +83,8 @@ export function parseImageRequest(body: unknown): ImageRequest | string {
   // Links signed before Kibbe was sent have no `kibbe`; they keep rendering as they did
   const kibbe = b.kibbe ?? null;
   if (kibbe !== null && !KIBBE.some((k) => k.id === kibbe)) return 'Invalid Kibbe type';
-  // Dislikes only ever remove words from the prompt, so any short phrase is safe
+  // Dislikes are the user's own words: any short phrase is accepted here, since they filter the
+  // backdrop and mood words, but only their catalog words reach the prompt (promptExclusions)
   const dislikes = list(b.dislikes, LIMITS.dislikes, LIMITS.phrase);
   if (!dislikes || dislikes.some((d) => !d)) return 'Invalid dislikes';
 
@@ -113,6 +116,29 @@ export function parseImageRequest(body: unknown): ImageRequest | string {
   }
   if (new Set(pieces.map((p) => p.slot)).size !== pieces.length) return 'Duplicate piece slot';
   return { outfitId: b.outfitId, occasion: b.occasion as string, modelSize: b.modelSize as ModelSize, kibbe: kibbe as string | null, pieces, dislikes: dislikes as string[] };
+}
+
+/** Words a dislike may use to be named in the prompt as an exclusion ("Strictly without: …"):
+ * garment words from the catalog's recipes, fabrics, colors, material look-alikes and a few common
+ * dislikes the catalog doesn't name. Grammar words that appear in garment names ("worn at the
+ * waist of") don't count. Filled on first use. */
+let exclusionWords: Set<string> | null = null;
+const FILLER = new Set(['a', 'an', 'the', 'of', 'at', 'with', 'and', 'or', 'in', 'on', 'to', 'for', 'worn', 'waist']);
+const COMMON_DISLIKES = ['neon', 'fluorescent', 'ugg', 'logo', 'sheer', 'metallic', 'shiny', 'glitter', 'animal', 'print', 'leopard', 'zebra', 'snakeskin', 'camo', 'ruffle', 'frill', 'bow', 'crop', 'low-rise', 'skinny', 'baggy', 'oversized', 'heels', 'pastel'];
+
+/** The dislikes to name in the prompt: only a dislike made entirely of those words (up to 3 of
+ * them) is named, at most 8, so a dislike can't add its own text to the prompt. The rest still
+ * filter the outfit, backdrop and mood words; they just aren't repeated to the image model. */
+export function promptExclusions(dislikes: string[]): string[] {
+  exclusionWords ??= new Set(
+    [...CATALOG.garmentWords, ...[...CATALOG.fabrics, ...ENGINE_COLORS, ...COMMON_DISLIKES].flatMap(words), ...LOOK_ALIKE_WORDS].filter((w) => !FILLER.has(w)),
+  );
+  const known = exclusionWords;
+  const named = dislikes.filter((d) => {
+    const ws = words(d);
+    return ws.length <= 3 && ws.every((w) => known.has(w) || known.has(w.replace(/e?s$/, '')));
+  });
+  return [...new Set(named.map((d) => words(d).join(' ')))].slice(0, 8);
 }
 
 /** The request body for one look, as the card sends it. */

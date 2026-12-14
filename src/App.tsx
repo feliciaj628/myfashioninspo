@@ -1,39 +1,47 @@
-import { useCallback, useEffect, useState } from 'react';
-import { MODEL_SIZES, type Profile } from './types.js';
-import { SizeIcon } from './components/SizeIcon.js';
-import { EMPTY_HISTORY, generateOutfits, remember, type GeneratedOutfits, type History } from './engine.js';
-import { OCCASIONS } from './styleData.js';
-import { loadProfile, migrateProfile, saveProfile } from './storage.js';
-import { confirmCheckout, fetchMe, fetchProfile, saveAccountProfile, signOut, type Me } from './account.js';
-import { ProfilePanel } from './components/ProfilePanel';
-import { OutfitCard } from './components/OutfitCard';
-import { AccountMenu } from './components/AccountMenu';
-import { AccountDialog, type DialogPurpose } from './components/AccountDialog';
-import { RatePage } from './components/RatePage';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import type { Profile } from './shared/types.js';
+import { loadProfile, migrateProfile, saveProfile } from './lib/storage.js';
+import { confirmCheckout, fetchMe, fetchProfile, saveAccountProfile, signOut, type Me } from './client/account.js';
+import { NavBar, type Page } from './components/NavBar.js';
+import { AccountDialog, type DialogPurpose } from './components/AccountDialog.js';
+import { HomePage } from './components/HomePage.js';
+import { useSavedPieces } from './lib/useSavedPieces.js';
 
-/** The private rating page lives at /rate; the static host serves index.html for it */
-const ON_RATE_PAGE = location.pathname.replace(/\/+$/, '') === '/rate';
+// The other pages are loaded only when visited: the generator (/create) brings the outfit engine and
+// all its data, most of the site's code, which the home page never needs. Each becomes its own file
+// that the browser fetches after this one; Suspense shows "Loading…" meanwhile. React.lazy wants a
+// default export, so each named component is handed over as one.
+const CreatePage = lazy(() => import('./components/CreatePage').then((m) => ({ default: m.CreatePage })));
+const SavedPage = lazy(() => import('./components/SavedPage').then((m) => ({ default: m.SavedPage })));
+const RatePage = lazy(() => import('./components/RatePage').then((m) => ({ default: m.RatePage })));
 
-/** Message after Stripe sends the buyer back */
-type CheckoutNotice = { kind: 'done' | 'pending' | 'cancelled'; images?: number } | null;
+/** Home is /, the generator /create, saved outfits /saved and the private rating page /rate; the
+ * static host serves index.html for all of them */
+const PATH = location.pathname.replace(/\/+$/, '');
+const PAGE: Page = PATH === '/create' ? 'create' : PATH === '/rate' ? 'rate' : PATH === '/saved' ? 'saved' : 'home';
+
+/** Message after Stripe sends the buyer back, or when birthday images arrive */
+type Notice = { kind: 'done' | 'pending' | 'cancelled' | 'birthday'; images?: number; name?: string } | null;
 
 export default function App() {
   const [profile, setProfile] = useState<Profile>(loadProfile);
-  const [outfits, setOutfits] = useState<GeneratedOutfits | null>(null);
-  // Looks shown this session, so the next Generate picks something different
-  const [history, setHistory] = useState<History>(EMPTY_HISTORY);
   const [me, setMe] = useState<Me | null>(null);
   const [dialog, setDialog] = useState<DialogPurpose | null>(null);
-  const [notice, setNotice] = useState<CheckoutNotice>(null);
+  const [notice, setNotice] = useState<Notice>(null);
   // Email of the signed-in account whose saved profile has been loaded; from then on, profile
   // changes save to that account too. Until then nothing is sent, so an unloaded account profile
   // can't be overwritten by this browser's.
   const [syncedFor, setSyncedFor] = useState<string | null>(null);
   const email = me?.user?.email ?? null;
+  // Saved pieces load once per page view, so every ♡ shows whether its piece is saved
+  const pieces = useSavedPieces(me?.accounts ? email : null);
 
   const refreshMe = useCallback(async () => {
     const next = await fetchMe();
-    if (next) setMe(next);
+    if (!next) return;
+    setMe(next);
+    // Only the request that added them reports birthday images, so this shows once a year
+    if (next.user?.birthdayGift) setNotice({ kind: 'birthday', images: next.user.birthdayGift, name: next.user.name });
   }, []);
 
   useEffect(() => {
@@ -80,13 +88,6 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [profile, email, syncedFor]);
 
-  const handleGenerate = () => {
-    const seed = Math.floor(Math.random() * 2 ** 31);
-    const result = generateOutfits(profile, seed, 1, history);
-    setOutfits(result);
-    setHistory(result.outfits.reduce(remember, history));
-  };
-
   const handleProfileChange = (newProfile: Profile) => {
     setProfile(newProfile);
     saveProfile(newProfile);
@@ -99,108 +100,53 @@ export default function App() {
   };
 
   return (
+    <>
+      <NavBar me={me} page={PAGE} onOpen={setDialog} onSignOut={() => void handleSignOut()} />
     <div className="app">
-      <header className="top">
-        <div className="top-row">
-          <div>
-            <h1>MyFashionInspo</h1>
-            <p className="tagline">Outfit ideas shaped by your color season, Kibbe type and Kitchener essence.</p>
-          </div>
-          <AccountMenu me={me} onOpen={setDialog} onSignOut={() => void handleSignOut()} />
-        </div>
-        {notice && (
-          <p className={`notice ${notice.kind === 'cancelled' ? '' : 'success'}`} role="status">
-            {notice.kind === 'done' && <>Payment complete. {notice.images} images were added to your account.</>}
-            {notice.kind === 'pending' && <>Thanks! Your payment is being confirmed; your images will appear in a minute or two.</>}
-            {notice.kind === 'cancelled' && <>Checkout was cancelled. You weren't charged.</>}{' '}
-            <button type="button" className="link-button" onClick={() => setNotice(null)}>
-              Dismiss
-            </button>
-          </p>
-        )}
-      </header>
-
-      {ON_RATE_PAGE ? (
-        <RatePage me={me} profile={profile} />
-      ) : (
-      <div className="layout">
-        <ProfilePanel profile={profile} onChange={handleProfileChange} />
-
-        <main>
-          <div className="toolbar">
-            <div className="toolbar-pickers">
-              <div className="occasion-picker" role="radiogroup" aria-label="Occasion">
-                {OCCASIONS.map((o) => (
-                  <button
-                    key={o.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={profile.occasion === o.id}
-                    className={`chip ${profile.occasion === o.id ? 'active' : ''}`}
-                    onClick={() => handleProfileChange({ ...profile, occasion: o.id })}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              {/* Only changes the photo, so it sits with the generate controls, not the style profile */}
-              <div className="model-picker" role="radiogroup" aria-labelledby="model-size-label">
-                <span id="model-size-label" className="picker-label">
-                  Model size
-                </span>
-                <div className="segmented size-icons">
-                  {MODEL_SIZES.map(([id], i) => (
-                    <button
-                      key={id}
-                      type="button"
-                      role="radio"
-                      aria-checked={profile.modelSize === id}
-                      aria-label={`Size ${i + 1}`}
-                      className={profile.modelSize === id ? 'active' : ''}
-                      onClick={() => handleProfileChange({ ...profile, modelSize: id })}
-                    >
-                      <SizeIcon size={id} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <button type="button" className="primary" onClick={handleGenerate}>
-              Generate outfit
-            </button>
-          </div>
-
-          {!outfits && (
-            <div className="empty-state">
-              <h2>Ready when you are</h2>
-              <p>
-                Pick an occasion and generate a look. Your profile on the left is optional, but each part you fill
-                in makes the outfit more personal.
-              </p>
-              <p className="muted">Images are AI-generated and can take up to a minute.</p>
-            </div>
-          )}
-
-          {outfits?.outfits.map((o) => (
-            <OutfitCard
-              key={o.id}
-              outfit={o}
-              modelSize={profile.modelSize}
-              onBuy={me?.payments ? () => setDialog('buy') : undefined}
-              onSignUp={me?.accounts && !me.user ? () => setDialog('sign-in') : undefined}
-              onImageUsed={() => void refreshMe()}
-            />
-          ))}
-        </main>
-      </div>
+      {notice && (
+        <p className={`notice ${notice.kind === 'cancelled' ? '' : 'success'}`} role="status">
+          {notice.kind === 'birthday' && <>Happy birthday{notice.name ? `, ${notice.name}` : ''}! {notice.images} free images were added to your account.</>}
+          {notice.kind === 'done' && <>Payment complete. {notice.images} images were added to your account.</>}
+          {notice.kind === 'pending' && <>Thanks! Your payment is being confirmed; your images will appear in a minute or two.</>}
+          {notice.kind === 'cancelled' && <>Checkout was cancelled. You weren't charged.</>}{' '}
+          <button type="button" className="link-button" onClick={() => setNotice(null)}>
+            Dismiss
+          </button>
+        </p>
       )}
+
+      {/* One <main> landmark around whichever page this is, so screen readers can jump to it and
+          every heading sits inside it */}
+      <main className="page">
+      <Suspense fallback={<p className="rate-status">Loading…</p>}>
+        {PAGE === 'home' ? (
+          <HomePage me={me} onSignUp={() => setDialog('sign-up')} />
+        ) : PAGE === 'rate' ? (
+          <RatePage me={me} profile={profile} />
+        ) : PAGE === 'saved' ? (
+          <SavedPage key={email ?? ''} me={me} pieces={pieces} onSignIn={() => setDialog('sign-in')} />
+        ) : (
+          <CreatePage me={me} profile={profile} onProfileChange={handleProfileChange} pieces={pieces} onOpen={setDialog} onImageUsed={() => void refreshMe()} />
+        )}
+      </Suspense>
+      </main>
 
       <footer className="site-footer">
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
       </footer>
 
-      {dialog && me && <AccountDialog me={me} purpose={dialog} onClose={() => setDialog(null)} onSignedIn={refreshMe} />}
+      {dialog && me && (
+        <AccountDialog
+          me={me}
+          purpose={dialog}
+          onClose={() => setDialog(null)}
+          // Signing in from the home page goes straight to the generator, free images ready.
+          // Buying keeps the dialog open for the packs, so that only refreshes.
+          onSignedIn={PAGE === 'home' && (dialog === 'sign-up' || dialog === 'sign-in') ? async () => location.assign('/create') : refreshMe}
+        />
+      )}
     </div>
+    </>
   );
 }

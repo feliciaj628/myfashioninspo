@@ -291,13 +291,16 @@ const MODIFIERS: [RegExp, T][] = [
   [/\b(camisole|cami|bralette)\b|\bslip(?!-on)\b|\b(viscose|satin|silk|fluid|chiffon)\b(?=[^,]*\bmini\b)/, { v: ['slinky'] }],
 ];
 
-const cache = new Map<string, GarmentTraits>();
+// Keyed by slot, then text: a nested lookup is cheaper than building a "slot|text" string on every
+// call, and this runs millions of times per Generate
+const cache = new Map<string, Map<string, GarmentTraits>>();
 
 /** Traits for one piece. `text` is the garment name with any fabric and cut words ("soft washed
  * linen wide-leg trousers"). Results are cached, since the same pieces are scored many times. */
 export function traitsOf(slot: string, text: string): GarmentTraits {
-  const key = `${slot}|${text}`;
-  const hit = cache.get(key);
+  let bySlot = cache.get(slot);
+  if (!bySlot) cache.set(slot, (bySlot = new Map()));
+  const hit = bySlot.get(text);
   if (hit) return hit;
   const t = text.toLowerCase();
   const head = HEADS.find(([re]) => re.test(t))?.[1];
@@ -329,6 +332,6 @@ export function traitsOf(slot: string, text: string): GarmentTraits {
     vibes,
     known: !!head,
   };
-  cache.set(key, traits);
+  bySlot.set(text, traits);
   return traits;
 }

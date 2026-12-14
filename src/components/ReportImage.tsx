@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NOTE_MAX, PROBLEM_KINDS, type ImageReport, type ProblemKind } from '../imageReport.js';
+import { NOTE_MAX, PROBLEM_KINDS, type ImageReport, type ProblemKind } from '../client/imageReport.js';
 
 type State = { step: 'closed' | 'open' | 'sending' } | { step: 'sent'; issue: number } | { step: 'failed'; message: string };
 

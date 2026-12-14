@@ -19,8 +19,9 @@ async function account(env: Env, request: Request): Promise<{ db: Redis; key: st
   return db && user ? { db, key: `profile:${user.id}` } : null;
 }
 
-/** The profile as JSON when it's a small object of strings and string lists; null otherwise. */
-function parseProfile(v: unknown): string | null {
+/** The profile as JSON when it's a small object of strings and string lists; null otherwise. Also
+ * checks style presets (routes/presets.ts), which are saved profiles. */
+export function parseProfile(v: unknown): string | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const entries = Object.entries(v);
   if (entries.length > LIMITS.fields) return null;

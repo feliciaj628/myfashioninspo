@@ -262,6 +262,21 @@ export const FORMULAS: Record<string, Formula[]> = {
       p('Shoes', ['leather clogs', 'round-toe ankle boots', 'mary jane flats'], 'leather', 50, 160),
       p('Bag', ['wicker basket bag', 'quilted shoulder bag', 'leather bucket bag'], 'leather', 30, 130),
     ] },
+    // Trousers recipes for the skirt-led aesthetics, so their casual looks can be mostly trousers
+    // (see SKIRT_SHARE in engine.ts) without repeating one pair of jeans
+    { id: 'ev-feminine-trousers', styles: ['feminine'], pieces: [
+      p('Top', ['puff-sleeve blouse', 'tie-front blouse', 'square-neck knit top', 'scalloped-collar blouse', 'pointelle knit top'], 'accent', 25, 100),
+      p('Bottom', ['wide-leg trousers', 'high-waisted straight jeans', 'pleated wide-leg trousers', 'cropped culottes', 'high-waisted cigarette trousers', 'paperbag-waist trousers'], 'base', 40, 130),
+      p('Shoes', ['ballet flats', 'mary jane flats', 'bow slingback flats', 'block-heel sandals'], 'leather', 40, 150),
+      p('Bag', ['quilted shoulder bag', 'top-handle bag', 'bow shoulder bag'], 'leather', 30, 150),
+      p('Accessory', ['pearl stud earrings', 'ribbon hair bow', 'delicate chain necklace'], 'metal', 15, 70),
+    ] },
+    { id: 'ev-cottage-trousers', styles: ['cottagecore'], pieces: [
+      p('Top', ['ruffle-collar blouse', 'embroidered blouse', 'puff-sleeve tee', 'pointelle cardigan worn buttoned', 'peter pan collar blouse'], 'accent', 25, 90),
+      p('Bottom', ['wide-leg linen pants', 'linen drawstring trousers', 'cropped linen trousers', 'high-waisted straight jeans', 'corduroy wide-leg pants', 'cuffed straight-leg jeans', 'embroidered wide-leg pants'], 'base', 35, 120),
+      p('Shoes', ['round-toe mary janes', 'leather clogs', 'suede ballet flats', 'canvas sneakers'], 'leather', 40, 140),
+      p('Bag', ['wicker basket bag', 'embroidered canvas tote', 'crochet shoulder bag'], 'leather', 25, 90),
+    ] },
   ],
   work: [
     { id: 'wk-suit', styles: ['old-money', 'minimalist', 'preppy'], pieces: [

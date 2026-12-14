@@ -1,36 +1,8 @@
 import { useState } from 'react';
-import type { Profile } from '../types.js';
-import { BODY_MATRIX_ENABLED, BODY_MATRIX_TYPES, ESSENCES, KIBBE, SEASONS, STYLES } from '../styleData.js';
-
-function CollapsibleSection({
-  title,
-  status,
-  isOpen,
-  onToggle,
-  children,
-}: {
-  title: string;
-  /** short summary shown in the header, e.g. "Soft Autumn" or "Not used" */
-  status: string;
-  isOpen: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={`collapsible-section ${isOpen ? 'open' : ''}`}>
-      <button type="button" className="section-toggle" aria-expanded={isOpen} onClick={onToggle}>
-        <span className="section-title">
-          <span className="chevron" aria-hidden="true" />
-          {title}
-        </span>
-        <span className={`section-status ${status === NOT_USED ? 'off' : ''}`}>{status}</span>
-      </button>
-      {isOpen && <div className="section-content">{children}</div>}
-    </section>
-  );
-}
-
-const NOT_USED = 'Not used';
+import type { Profile } from '../shared/types.js';
+import { BODY_MATRIX_ENABLED, BODY_MATRIX_TYPES, ESSENCES, KIBBE, SEASONS, STYLES } from '../engine/styleData.js';
+import { CollapsibleSection, NOT_USED } from './CollapsibleSection.js';
+import { StylePresets } from './StylePresets.js';
 
 function Chip({ active, onClick, children, skip }: { active: boolean; onClick: () => void; children: React.ReactNode; skip?: boolean }) {
   return (
@@ -126,9 +98,10 @@ const MATRIX_AXES = [
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-type SectionKey = 'colorSeason' | 'kibbe' | 'essences' | 'bodyMatrix' | 'styles' | 'preferences';
+type SectionKey = 'presets' | 'colorSeason' | 'kibbe' | 'essences' | 'bodyMatrix' | 'styles' | 'preferences';
 
-export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
+/** `presets`: show style presets at the top (admins only). */
+export function ProfilePanel({ profile, onChange, presets }: { profile: Profile; onChange: (p: Profile) => void; presets?: boolean }) {
   // Collapsed by default: each header already shows its current value
   const [open, setOpen] = useState<Partial<Record<SectionKey, boolean>>>({});
   const section = (key: SectionKey) => ({ isOpen: !!open[key], onToggle: () => setOpen((o) => ({ ...o, [key]: !o[key] })) });
@@ -144,8 +117,10 @@ export function ProfilePanel({ profile, onChange }: { profile: Profile; onChange
     <aside className="profile-panel" aria-label="Your style profile">
       <div className="panel-head">
         <h2>Your style profile</h2>
-        <p>All optional. Each section you fill in makes the outfits more yours. Saved on this device, and to your account when you're signed in.</p>
+        <p>All optional, and saved automatically.</p>
       </div>
+
+      {presets && <StylePresets profile={profile} onLoad={onChange} {...section('presets')} />}
 
       <CollapsibleSection title="Color season" status={summary(labelsFor(SEASONS, profile.seasons))} {...section('colorSeason')}>
         <p className="hint">Your best colors, based on your skin, hair and eyes. Sets the outfit's color palette. Pick one.</p>

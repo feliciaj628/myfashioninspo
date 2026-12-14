@@ -1,4 +1,4 @@
-import type { ModelSize } from '../types.js';
+import type { ModelSize } from '../shared/types.js';
 
 /* An upright pill per size (viewBox 32×24): all the same height, only the width grows. Abstract on
  * purpose, so there is no body or garment to measure anyone against, but upright like a figure so

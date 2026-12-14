@@ -26,6 +26,9 @@ export const MODEL_SIZES: readonly (readonly [ModelSize, string])[] = [
   ['extended', 'Extended plus size'],
 ];
 
+/** Every piece slot, clothing first: the saved pieces list groups by type in this order. */
+export const SLOT_ORDER = ['Top', 'Bottom', 'Main piece', 'Layer', 'Legwear', 'Shoes', 'Bag', 'Accessory'] as const;
+
 export interface Profile {
   seasons: string[];
   kibbe: string[];

@@ -1,7 +1,7 @@
-import type { ItemSpec, Outfit, Profile, StyleOption, Swatch } from './types.js';
+import type { ItemSpec, Outfit, Profile, StyleOption, Swatch } from '../shared/types.js';
 import { BUTTON_FRONT, BUTTON_LAYER, clashesWith, matrixDetails, matrixSleeve, retuneLength, VOLUME_SLEEVE } from './bodyMatrix.js';
 import { dislikePatterns, violatesDislikes } from './dislikes.js';
-import { fitsTheLook, isLoud, MAX_LOUD, setPairs, shapeIssues, shoeSeasonClash, vibeIssues } from './cohesion.js';
+import { fitsTheLook, isLoud, legwearClash, MAX_LOUD, setPairs, shapeIssues, shoeSeasonClash, vibeIssues } from './cohesion.js';
 import { traitsOf } from './garments.js';
 import { BODY_MATRIX_ENABLED, BODY_MATRIX_TYPES, ESSENCES, KIBBE, OCCASIONS, SEASONS, STYLES, type FabricSet } from './styleData.js';
 import { axisFit, breaksLimit, missingSilhouette, pushesPast, recutFor, styleProfile, withinAesthetic } from './styleProfile.js';
@@ -223,6 +223,17 @@ function fabricsFor(guide: FabricSet, family: FabricFamily): string[] {
   return family === 'skirt' ? guide.skirt ?? guide.bottom : guide[family];
 }
 
+/** Kibbe fabrics that keep the season a recipe's own fabric word set. "Linen shirt jacket" is a
+ * summer piece: a Soft Natural's wool outerwear turned it wintry, its coastal recipe's espadrilles
+ * and straw bags then clashed with the wool, and the look fell back to knee-high boots. A strongly
+ * seasonal word (linen, wool) keeps fabrics on its side of the scale or neutral ones; a neutral word
+ * (silk) or no word keeps them all. `named` is the garment before its fabric word was stripped. */
+function sameSeason(slot: string, named: string, bare: string, fabrics: string[]): string[] {
+  const w = named === bare ? 0 : traitsOf(slot, named).warmth;
+  if (Math.abs(w) < 0.5) return fabrics;
+  return fabrics.filter((f) => traitsOf(slot, `${f} ${bare}`).warmth * Math.sign(w) >= 0);
+}
+
 /** Tights and socks only show under a skirt, shorts or a dress; with trousers the one exception is
  * fishnets under ripped jeans, a grunge staple. `items` is the look so far. */
 function legsShow(items: ItemSpec[], legwear: string): boolean {
@@ -327,9 +338,15 @@ function formulaPool(formulas: Formula[], styleId: string | null, recent: string
 
 /** Candidate outfits built per look; the best-scoring few are sampled from. */
 const CANDIDATES = 24;
-/** Most often a look is a dress, per occasion, when the aesthetic also has separates recipes. */
-const DRESS_SHARE: Record<string, number> = { everyday: 0.2, weekend: 0.2, work: 0.25, date: 0.35, event: 0.5 };
+/** Most often a look is a dress, per occasion, when the aesthetic also has separates recipes.
+ * Casual days are mostly separates. */
+const DRESS_SHARE: Record<string, number> = { everyday: 0.1, weekend: 0.1, work: 0.25, date: 0.35, event: 0.5 };
 const DRESS = /dress\b|\bgown\b/i;
+/** Most often a separates look has a skirt rather than trousers, jeans or shorts, per occasion,
+ * when the aesthetic's recipes offer both. Casual days are mostly trousers; occasions not listed
+ * leave it to the recipes and scoring. */
+const SKIRT_SHARE: Record<string, number> = { everyday: 0.3, weekend: 0.25 };
+const SKIRT = /\bskirts?\b/i;
 /** Formality band per occasion, 0.5 (lounge) … 5 (black tie), on garments.ts's scale. */
 const OCCASION_FORMALITY: Record<string, [number, number]> = {
   everyday: [1, 2.6], weekend: [0.8, 2.4], work: [2.6, 4], date: [2.4, 4.2], event: [3.8, 5],
@@ -353,6 +370,23 @@ const NON_LEATHER_SHOE = /\b(sneakers|trainers|high-tops|skate shoes|canvas|slip
 const NON_LEATHER_BAG = /\b(canvas|nylon)\b/i;
 /** Bags that look like straw in a photo: rotated as one family, not name by name */
 const STRAW_BAG = /\b(straw|woven|wicker|basket|raffia|rattan|macrame|jute|seagrass)\b/i;
+/** Western boots read as one boot in a photo whatever the recipe calls them (tall, heeled, ankle).
+ * History holds names without slots, so the family is boots only, not a straw cowboy hat. */
+const WESTERN_BOOTS = /\b(western|cowboy)\b.*\bboots\b/i;
+/** Pieces rotated as a family, not name by name: after one is shown, the slot prefers anything
+ * else for the next `looks` looks. Per-name freshness let a boho session show "western boots",
+ * "tall western boots" and "heeled western boots" a look or two apart. */
+const LOOK_ALIKES: { slot: string; family: RegExp; looks: number }[] = [
+  { slot: 'Bag', family: STRAW_BAG, looks: 2 },
+  { slot: 'Shoes', family: WESTERN_BOOTS, looks: 9 },
+];
+/** Pieces one look adds to history, about: LOOK_ALIKES windows count looks in these */
+const PIECES_PER_LOOK = 6;
+
+/** True if `garment` belongs to a LOOK_ALIKES family for its slot that was shown within its window. */
+function shownLately(slot: string, garment: string, garments: string[]): boolean {
+  return LOOK_ALIKES.some((a) => a.slot === slot && a.family.test(garment) && garments.slice(-a.looks * PIECES_PER_LOOK).some((g) => a.family.test(g)));
+}
 
 /** Shoe/bag colors that read as a color statement rather than a leather neutral */
 const STATEMENT_LEATHER = /\b(red|crimson|plum|burgundy|rust|olive)\b/i;
@@ -373,14 +407,23 @@ interface ColorPlan {
   metal: Swatch;
 }
 
+// Palette colors repeat endlessly while candidates are scored, so each hex is converted once
+const hslCache = new Map<string, { h: number; s: number; l: number }>();
+
 function hsl(hex: string): { h: number; s: number; l: number } {
+  const hit = hslCache.get(hex);
+  if (hit) return hit;
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
-  if (!d) return { h: 0, s: 0, l };
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return { h: (h * 60 + 360) % 360, s, l };
+  let out = { h: 0, s: 0, l };
+  if (d) {
+    const s = d / (1 - Math.abs(2 * l - 1));
+    const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    out = { h: (h * 60 + 360) % 360, s, l };
+  }
+  hslCache.set(hex, out);
+  return out;
 }
 
 /** Warm, cool or neutral, from hue and saturation. Near-grays read as neutral. */
@@ -669,13 +712,22 @@ export function generateOutfits(
     // Most days people wear separates, but some aesthetics (feminine, cottagecore, boho) and
     // occasions are mostly dress recipes. When the aesthetic has both, each look first rolls dress
     // or separates: a dress at most the occasion's DRESS_SHARE, less when it has fewer dress recipes.
-    // Rolled before formulaPool, so its fresh-recipe rotation can't leave only dresses to pick from.
+    // Separates then roll skirt or trousers at the occasion's SKIRT_SHARE, so casual looks are
+    // mostly trousers even where skirt recipes outnumber them; the roll picks the recipe and the
+    // recipe's Bottom (ev-preppy offers chinos and skirts). Rolled before formulaPool, so its
+    // fresh-recipe rotation can't leave only dresses or skirts to pick from.
     const isDress = (f: Formula) => f.pieces.some((p) => p.slot === 'Main piece' && p.options.some((o) => DRESS.test(o)));
     const tagged = style ? base.filter((f) => f.styles.includes(style.id)) : base;
     const dressCount = tagged.filter(isDress).length;
     const dressShare = Math.min(DRESS_SHARE[occasion.id] ?? DRESS_SHARE.everyday, dressCount / tagged.length);
     const wantDress = dressCount && dressCount < tagged.length ? rng() < dressShare : null;
-    const recipes = formulaPool(wantDress === null ? base : base.filter((f) => isDress(f) === wantDress), style?.id ?? null, recent.formulas, garmentOk);
+    const offersBottom = (f: Formula, skirt: boolean) =>
+      !isDress(f) && (f.pieces.find((p) => p.slot === 'Bottom')?.options ?? []).some((o) => garmentOk(o) && SKIRT.test(o) === skirt);
+    const skirtShare = SKIRT_SHARE[occasion.id];
+    const bothBottoms = tagged.some((f) => offersBottom(f, true)) && tagged.some((f) => offersBottom(f, false));
+    const wantSkirt = wantDress !== true && skirtShare !== undefined && bothBottoms ? rng() < skirtShare : null;
+    const rolled = wantSkirt !== null ? base.filter((f) => offersBottom(f, wantSkirt)) : wantDress === null ? base : base.filter((f) => isDress(f) === wantDress);
+    const recipes = formulaPool(rolled, style?.id ?? null, recent.formulas, garmentOk);
 
     // Styling words: one per source per look, shared by every piece so the look reads as one idea
     // Casual occasions skip words like "lush"/"sensual" that read as evening wear to the image model
@@ -741,6 +793,11 @@ export function generateOutfits(
       }
       // Otherwise optional pieces (layer, legwear, accessory) are dropped if nothing suits the Kibbe type
       let candidates = options.filter(garmentOk);
+      // The look's skirt-or-trousers roll narrows a Bottom that offers both
+      if (!liked && piece.slot === 'Bottom' && wantSkirt !== null) {
+        const rolledKind = candidates.filter((g) => SKIRT.test(g) === wantSkirt);
+        if (rolledKind.length) candidates = rolledKind;
+      }
       // Tights and socks are left off when the bottom covers the legs
       if (!liked && piece.slot === 'Legwear') candidates = candidates.filter((g) => legsShow(items, g));
       // Every look needs shoes and a bag: if dislikes ruled out all of this aesthetic's options
@@ -791,13 +848,17 @@ export function generateOutfits(
         let cohesive = pool.filter((g) => fitsTheLook(piece.slot, g, chosen, style?.id));
         // Look ahead: a piece shouldn't leave a later top/bottom/dress with nothing that fits,
         // e.g. a lace camisole when every skirt option is leather, or a denim jacket when the
-        // only non-denim bottom left clashes with the top (band tee + satin slip skirt)
-        const later = formula.pieces.slice(formula.pieces.indexOf(piece) + 1).filter((p) => /^(Top|Bottom|Main piece)$/.test(p.slot));
+        // only non-denim bottom left clashes with the top (band tee + satin slip skirt). Shoes and
+        // bag too, from the aesthetic's widened pool: a cable-knit cardigan in a coastal date look
+        // whose shoes are all espadrilles and sandals sent the shoes to any recipe at the occasion
+        // (knee-high boots, a bamboo-handle bag) and the look lost its aesthetic and the user's type.
+        const later = formula.pieces.slice(formula.pieces.indexOf(piece) + 1).filter((p) => /^(Top|Bottom|Main piece|Shoes|Bag)$/.test(p.slot));
         if (later.length) {
           const hasDenim = (g: string) => DENIM_LOOK.test(g) || items.some((i) => DENIM_LOOK.test(i.label));
+          const laterOptions = later.map((p) => ({ slot: p.slot, options: (/^(Shoes|Bag)$/.test(p.slot) ? [...new Set([...p.options, ...accessoryPool(p.slot)])] : p.options).filter(garmentOk) }));
           const leavesRoom = cohesive.filter((g) =>
-            later.every((p) =>
-              p.options.filter(garmentOk).some((o) => !(DENIM_LOOK.test(o) && hasDenim(g)) && fitsTheLook(p.slot, o, [...chosen, { slot: piece.slot, text: g }], style?.id)),
+            laterOptions.every((p) =>
+              p.options.some((o) => !(DENIM_LOOK.test(o) && hasDenim(g)) && fitsTheLook(p.slot, o, [...chosen, { slot: piece.slot, text: g }], style?.id)),
             ),
           );
           if (leavesRoom.length) cohesive = leavesRoom;
@@ -826,8 +887,6 @@ export function generateOutfits(
       };
       // Shown in the last look costs most, fading over the next few looks; never-shown costs nothing
       const staleness = (g: string) => (age(g) === Infinity ? 0 : Math.max(0, 1.6 - age(g) * 0.12));
-      // Was a straw-type bag in either of the last two looks? (about 6 pieces per look)
-      const recentStrawBag = recent.garments.slice(-12).some((g) => STRAW_BAG.test(g));
       if (!liked && pool.length > 1) {
         const chosenTraits = items.map((i) => traitsOf(i.slot, [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ')));
         const chosenFormality = chosenTraits.length ? chosenTraits.reduce((s, t) => s + t.formality, 0) / chosenTraits.length : null;
@@ -838,8 +897,8 @@ export function generateOutfits(
           const r = recutFor(piece.slot, g, silhouette.hardLimits, style?.silhouette) ?? g;
           const bare = fabricGuide && !SLIP.test(r) ? r.replace(KIBBE_OVERRIDABLE, '').trim() : r;
           const fam = fabricGuide && !NAMES_FABRIC.test(bare) ? fabricFamily(piece.slot, bare) : null;
-          const fabric = fam && fabricGuide ? fabricsFor(fabricGuide, fam)[0] : null;
-          return fabric ? `${fabric} ${bare}` : bare;
+          const fabric = fam && fabricGuide ? sameSeason(piece.slot, r, bare, fabricsFor(fabricGuide, fam))[0] : null;
+          return fabric ? `${fabric} ${bare}` : fam ? r : bare;
         };
         const scoreOf = (g: string) => {
           const t = traitsOf(piece.slot, asWorn(g));
@@ -855,9 +914,9 @@ export function generateOutfits(
           if (chosenFormality !== null) s -= Math.max(0, Math.abs(t.formality - chosenFormality) - 0.6) * (piece.slot === 'Shoes' ? 1.2 : 0.8);
           // The look's fabric season: a summer-light piece in a winter look (or back) costs
           if (t.warmth * lookWarmth < -0.5) s -= 0.8;
-          // Straw, woven and basket bags read as one bag in a photo, whatever each is called; after
-          // one is shown, the next couple of looks prefer a different kind of bag
-          if (piece.slot === 'Bag' && STRAW_BAG.test(g) && recentStrawBag) s -= 2;
+          // Look-alike families (straw bags, western boots) read as one piece in a photo, whatever
+          // each is called; after one is shown, the next few looks prefer something else
+          if (shownLately(piece.slot, g, recent.garments)) s -= 2;
           return s - staleness(g);
         };
         const scored = pool.map((g) => ({ g, n: scoreOf(g) }));
@@ -897,14 +956,17 @@ export function generateOutfits(
 
       // Kibbe owns fabric: a generic fabric word in the formula ("silk blouse") yields to the
       // user's Kibbe fabric. Liked garments, structural materials (denim, leather) and slip
-      // pieces (whose satin is the point) are kept.
+      // pieces (whose satin is the point) are kept. A seasonal word stays when none of the type's
+      // fabrics keep its season (see sameSeason): a Soft Natural's linen shirt jacket stays linen.
+      const named = garment;
       if (fabricGuide && !liked && !SLIP.test(garment)) garment = garment.replace(KIBBE_OVERRIDABLE, '').trim();
       const family = fabricGuide && !liked && !NAMES_FABRIC.test(garment) ? fabricFamily(piece.slot, garment) : null;
       // Fabric is checked together with the garment name, so a phrase dislike like "silk
       // blouse" also rules out a silk fabric on a plain "blouse"
-      const fabricOptions = (recutJeans && jeansSpec ? jeansSpec.denim : family && fabricGuide ? fabricsFor(fabricGuide, family) : []).filter(
+      const fabricOptions = (recutJeans && jeansSpec ? jeansSpec.denim : family && fabricGuide ? sameSeason(piece.slot, named, garment, fabricsFor(fabricGuide, family)) : []).filter(
         (f) => allowedWord(f) && allowedWord(`${f} ${garment}`),
       );
+      if (family && !fabricOptions.length) garment = named;
       // Prefer a fabric that doesn't add a second statement (velvet blazer over a velvet dress) and
       // that suits the look's season (no linen trousers under a brushed wool cardigan)
       const calmFabrics = fabricOptions.filter((f) => fits(`${f} ${garment}`));
@@ -1023,7 +1085,7 @@ export function generateOutfits(
           );
           if (!fitting.length) continue;
           // Random among the fitting options (unseen ones first), so one piece isn't pinned into every look
-          const fresh = fitting.filter((o) => !recent.garments.includes(o));
+          const fresh = fitting.filter((o) => !recent.garments.includes(o) && !shownLately(slot, o, recent.garments));
           const picked = pick(rng, fresh.length ? fresh : fitting);
           const label = recutOf(picked);
           // The new piece takes its recipe piece's color role, as when the slot was first filled (a
@@ -1061,9 +1123,11 @@ export function generateOutfits(
       while (items.filter(isSignature).length < 2 && swapIn([...CLOTHING, 'Shoes', 'Bag']));
     }
 
-    // A signature swap can turn a skirt into jeans; tights chosen for the skirt then come off
+    // A signature swap can turn a skirt into jeans; tights chosen for the skirt then come off. So do
+    // tights or socks left under open-toe shoes (a liked or fallback sandal the slot filter let through)
     const legIdx = items.findIndex((i) => i.slot === 'Legwear' && !i.liked);
-    if (legIdx >= 0 && !legsShow(items, items[legIdx].label)) items.splice(legIdx, 1);
+    const lookSoFar = items.map((i) => ({ slot: i.slot, text: [i.fabric, ...i.cut, i.label].filter(Boolean).join(' ') }));
+    if (legIdx >= 0 && (!legsShow(items, items[legIdx].label) || legwearClash(lookSoFar, style?.id))) items.splice(legIdx, 1);
 
     // A belt sits at the waistband. With a top, the top must be tucked in (an untucked shirt
     // would put the belt over it); a belt over a sweater, cardigan or tunic is dropped.
@@ -1144,10 +1208,13 @@ export function generateOutfits(
       // Color: the clothes' palette colors should sit well side by side
       const colors = dedupe(items.filter((i) => !i.ownColor && /^(Top|Bottom|Main piece|Layer)$/.test(i.slot)).map((i) => i.color), (c) => c.hex);
       for (let a = 0; a < colors.length; a++) for (let b = a + 1; b < colors.length; b++) s += Math.min(0, pairScore(colors[a], colors[b])) * 0.3;
-      // Navy shoes or bag under all-light clothes that carry a color (light tan top, butter yellow
-      // skirt, navy boots and bag) is a heavy third color: the look reads busy rather than airy
-      const leatherNavy = items.some((i) => /^(Shoes|Bag)$/.test(i.slot) && NAVY.test(i.color.name));
-      if (leatherNavy && colors.some(isChromatic) && colors.every((c) => hsl(c.hex).l >= 0.5)) s -= 4;
+      // Navy shoes, bag or legwear under all-light clothes that carry a color (light tan top, butter
+      // yellow skirt, navy boots and bag) is a heavy third color: the look reads busy rather than airy.
+      // A season accent carries a color even when it's muted below isChromatic (Soft Summer's mauve
+      // has 0.15 saturation): mauve top, greige skirt, soft navy tights, sandals and bag slipped by.
+      const leatherNavy = items.some((i) => /^(Shoes|Bag|Legwear)$/.test(i.slot) && NAVY.test(i.color.name));
+      const carriesColor = colors.some((c) => isChromatic(c) || accents.some((a) => a.hex === c.hex));
+      if (leatherNavy && carriesColor && colors.every((c) => hsl(c.hex).l >= 0.5)) s -= 4;
       // At most four colors in the whole look, shoes, bag, legwear and accessories included. Metal
       // jewelry doesn't count, a denim wash is one color, and a print whose swatch only names the
       // pattern (band tee, stripes, flannel) is skipped. Each extra color costs more than the final

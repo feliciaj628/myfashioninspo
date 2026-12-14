@@ -1,7 +1,8 @@
-import type { StyleOption, Swatch } from './types.js';
+import type { StyleOption, Swatch } from '../shared/types.js';
 import { traitsOf, type Vibe } from './garments.js';
 import type { AxisLimits } from './styleProfile.js';
 import { AVOID_EXTRA, ESSENCE_RULES, KIBBE_RULES, OCCASION_PREFER, OCCASION_RULES, STYLE_RULES } from './stylingRules.js';
+import { OCCASION_IDS, STYLE_IDS, type OccasionId, type StyleId } from '../lib/styleIds.js';
 
 /** Build a case-insensitive word-phrase regex: "pencil skirt" → matches "a pencil skirt". */
 const wordsRx = (words: string[] | undefined): RegExp | undefined => {
@@ -923,13 +924,16 @@ for (const w of WIDTHS) {
 /* Occasions + style aesthetics                                        */
 /* ------------------------------------------------------------------ */
 
-export const OCCASIONS: StyleOption[] = [
-  { id: 'everyday', label: 'Everyday casual', keywords: ['casual'] },
-  { id: 'work', label: 'Work / office', keywords: ['workwear', 'office'] },
-  { id: 'date', label: 'Date / evening', keywords: ['evening'] },
-  { id: 'event', label: 'Event / formal', keywords: ['formal', 'occasionwear'] },
-  { id: 'weekend', label: 'Weekend / off-duty', keywords: ['weekend', 'relaxed'] },
-];
+/** Occasion data by id; OCCASIONS lists them in styleIds.ts's order, which is the picker's. Keyed
+ * by OccasionId so an id added there without its data here (or the other way) won't compile. */
+const OCCASION_DATA: Record<OccasionId, Omit<StyleOption, 'id'>> = {
+  everyday: { label: 'Everyday casual', keywords: ['casual'] },
+  work: { label: 'Work / office', keywords: ['workwear', 'office'] },
+  date: { label: 'Date / evening', keywords: ['evening'] },
+  event: { label: 'Event / formal', keywords: ['formal', 'occasionwear'] },
+  weekend: { label: 'Weekend / off-duty', keywords: ['weekend', 'relaxed'] },
+};
+export const OCCASIONS: StyleOption[] = OCCASION_IDS.map((id) => ({ id, ...OCCASION_DATA[id] }));
 
 /** Style aesthetic: how the user likes to dress. `note` (filled from STYLE_RULES) is the
  * card's styling rule; `blurb` is the one-line description shown in the picker. */
@@ -952,31 +956,22 @@ export interface Aesthetic extends StyleOption {
  * old money 0.4+); minimalist one clean straight line (line 0.3+); boho, cottagecore and feminine one
  * soft curved line (line -0.3 or lower); athleisure one soft stretch piece (structure 0 or lower:
  * leggings, joggers, jersey), since it's sleek rather than oversized. Coastal and Y2K mix both. */
-export const STYLES: Aesthetic[] = [
-  { id: 'old-money', label: 'Old money', blurb: 'Tailored neutrals, cashmere, loafers', keywords: ['quiet luxury', 'polished', 'refined'], silhouette: { structure: { min: 0.4 } } },
-  { id: 'dark-academia', label: 'Dark academia', blurb: 'Tweed, turtlenecks, plaid, oxfords', keywords: ['scholarly', 'vintage', 'moody'], silhouette: { structure: { min: 0.3 } }, wantsDark: true },
-  { id: 'cottagecore', label: 'Cottagecore', blurb: 'Florals, puff sleeves, gingham', keywords: ['pastoral', 'romantic', 'soft'], silhouette: { line: { max: -0.3 } } },
-  { id: 'coastal', label: 'Coastal', blurb: 'Linen, stripes, espadrilles', keywords: ['breezy', 'relaxed', 'airy'] },
-  { id: 'y2k', label: 'Y2K', blurb: 'Baby tees, low-rise, platforms', keywords: ['playful', 'early-2000s', 'fun'] },
-  { id: 'streetwear', label: 'Streetwear', blurb: 'Oversized, graphic, sneakers', keywords: ['urban', 'oversized', 'casual'], silhouette: { volume: { min: 0.4 } } },
-  { id: 'minimalist', label: 'Minimalist', blurb: 'Clean lines, tonal neutrals', keywords: ['clean', 'understated', 'simple'], silhouette: { line: { min: 0.3 } } },
-  { id: 'grunge', label: 'Grunge', blurb: 'Flannel, band tees, combat boots', keywords: ['90s', 'undone', 'moody'], silhouette: { volume: { min: 0.4 } }, wantsDark: true },
-  { id: 'boho', label: 'Boho', blurb: 'Flowy maxis, crochet, suede', keywords: ['flowy', 'earthy', 'free-spirited'], silhouette: { line: { max: -0.3 } } },
-  { id: 'preppy', label: 'Preppy', blurb: 'Polos, cable knits, pleats', keywords: ['collegiate', 'crisp', 'polished'], silhouette: { structure: { min: 0.3 } } },
-  { id: 'athleisure', label: 'Athleisure', blurb: 'Matching sets, leggings, sneakers', keywords: ['sporty', 'sleek', 'comfortable'], silhouette: { structure: { max: 0 } } },
-  { id: 'feminine', label: 'Feminine', blurb: 'Satin, ruffles, florals, bows', keywords: ['soft', 'romantic', 'delicate'], silhouette: { line: { max: -0.3 } } },
-];
-
-/** Old style ids (before aesthetics) → closest aesthetic, for saved profiles. */
-export const LEGACY_STYLE_IDS: Record<string, string> = {
-  classic: 'old-money',
-  sporty: 'athleisure',
-  edgy: 'grunge',
-  bohemian: 'boho',
-  romantic: 'feminine',
-  vintage: 'dark-academia',
-  chic: 'minimalist',
+const STYLE_DATA: Record<StyleId, Omit<Aesthetic, 'id'>> = {
+  'old-money': { label: 'Old money', blurb: 'Tailored neutrals, cashmere, loafers', keywords: ['quiet luxury', 'polished', 'refined'], silhouette: { structure: { min: 0.4 } } },
+  'dark-academia': { label: 'Dark academia', blurb: 'Tweed, turtlenecks, plaid, oxfords', keywords: ['scholarly', 'vintage', 'moody'], silhouette: { structure: { min: 0.3 } }, wantsDark: true },
+  cottagecore: { label: 'Cottagecore', blurb: 'Florals, puff sleeves, gingham', keywords: ['pastoral', 'romantic', 'soft'], silhouette: { line: { max: -0.3 } } },
+  coastal: { label: 'Coastal', blurb: 'Linen, stripes, espadrilles', keywords: ['breezy', 'relaxed', 'airy'] },
+  y2k: { label: 'Y2K', blurb: 'Baby tees, low-rise, platforms', keywords: ['playful', 'early-2000s', 'fun'] },
+  streetwear: { label: 'Streetwear', blurb: 'Oversized, graphic, sneakers', keywords: ['urban', 'oversized', 'casual'], silhouette: { volume: { min: 0.4 } } },
+  minimalist: { label: 'Minimalist', blurb: 'Clean lines, tonal neutrals', keywords: ['clean', 'understated', 'simple'], silhouette: { line: { min: 0.3 } } },
+  grunge: { label: 'Grunge', blurb: 'Flannel, band tees, combat boots', keywords: ['90s', 'undone', 'moody'], silhouette: { volume: { min: 0.4 } }, wantsDark: true },
+  boho: { label: 'Boho', blurb: 'Flowy maxis, crochet, suede', keywords: ['flowy', 'earthy', 'free-spirited'], silhouette: { line: { max: -0.3 } } },
+  preppy: { label: 'Preppy', blurb: 'Polos, cable knits, pleats', keywords: ['collegiate', 'crisp', 'polished'], silhouette: { structure: { min: 0.3 } } },
+  athleisure: { label: 'Athleisure', blurb: 'Matching sets, leggings, sneakers', keywords: ['sporty', 'sleek', 'comfortable'], silhouette: { structure: { max: 0 } } },
+  feminine: { label: 'Feminine', blurb: 'Satin, ruffles, florals, bows', keywords: ['soft', 'romantic', 'delicate'], silhouette: { line: { max: -0.3 } } },
 };
+/** The aesthetics in styleIds.ts's order (the picker's), each with its data from STYLE_DATA */
+export const STYLES: Aesthetic[] = STYLE_IDS.map((id) => ({ id, ...STYLE_DATA[id] }));
 
 /* ------------------------------------------------------------------ */
 /* Apply researched styling rules to the data above.                  */

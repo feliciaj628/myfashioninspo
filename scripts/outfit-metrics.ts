@@ -9,15 +9,15 @@
 // engine can't grade its own homework on anything but the axes it targets. Lower spread, fewer
 // mismatches and higher fit are better.
 
-import { isLoud, MAX_LOUD, setPairs, shapeIssues, shoeSeasonClash, vibeIssues } from '../src/cohesion.js';
-import { EMPTY_HISTORY, generateOutfits, remember } from '../src/engine.js';
-import { FORMULAS } from '../src/formulas.js';
-import { traitsOf } from '../src/garments.js';
-import { imageRequestFor, parseImageRequest } from '../src/outfitImage.js';
-import { ESSENCES, KIBBE, OCCASIONS, STYLES } from '../src/styleData.js';
-import { STYLE_RULES } from '../src/stylingRules.js';
-import { axisFit, missingSilhouette, styleProfile } from '../src/styleProfile.js';
-import { EMPTY_PROFILE, type Outfit } from '../src/types.js';
+import { isLoud, legwearClash, MAX_LOUD, setPairs, shapeIssues, shoeSeasonClash, vibeIssues } from '../src/engine/cohesion.js';
+import { EMPTY_HISTORY, generateOutfits, remember } from '../src/engine/engine.js';
+import { FORMULAS } from '../src/engine/formulas.js';
+import { traitsOf } from '../src/engine/garments.js';
+import { imageRequestFor, parseImageRequest } from '../src/shared/outfitImage.js';
+import { ESSENCES, KIBBE, OCCASIONS, STYLES } from '../src/engine/styleData.js';
+import { STYLE_RULES } from '../src/engine/stylingRules.js';
+import { axisFit, missingSilhouette, styleProfile } from '../src/engine/styleProfile.js';
+import { EMPTY_PROFILE, type Outfit } from '../src/shared/types.js';
 
 const showSamples = process.argv.includes('--samples');
 /** `--season <id>` measures another color season (default soft-autumn); `--season none` uses no season */
@@ -40,8 +40,8 @@ const WASH = /-Wash$/;
 /** Dark aesthetics (wantsDark): looks, summed base/second lightness and count, looks with all-light clothes */
 const dark = { looks: 0, l: 0, colors: 0, allLight: 0 };
 
-interface Row { spread: number; season: number; shoeClash: number; shoeSeason: number; colors: number; overColors: number; loud: number; overLoud: number; setColor: number; volumeBoth: number; tightBoth: number; croppedLowRise: number; longOverLong: number; vibePair: number; avoidedVibe: number; sil: number; fin: number; aesthetic: number; invalid: number; n: number }
-const total: Row = { spread: 0, season: 0, shoeClash: 0, shoeSeason: 0, colors: 0, overColors: 0, loud: 0, overLoud: 0, setColor: 0, volumeBoth: 0, tightBoth: 0, croppedLowRise: 0, longOverLong: 0, vibePair: 0, avoidedVibe: 0, sil: 0, fin: 0, aesthetic: 0, invalid: 0, n: 0 };
+interface Row { spread: number; season: number; shoeClash: number; shoeSeason: number; legwearOpenToe: number; colors: number; overColors: number; loud: number; overLoud: number; setColor: number; volumeBoth: number; tightBoth: number; croppedLowRise: number; longOverLong: number; vibePair: number; avoidedVibe: number; sil: number; fin: number; aesthetic: number; invalid: number; n: number }
+const total: Row = { spread: 0, season: 0, shoeClash: 0, shoeSeason: 0, legwearOpenToe: 0, colors: 0, overColors: 0, loud: 0, overLoud: 0, setColor: 0, volumeBoth: 0, tightBoth: 0, croppedLowRise: 0, longOverLong: 0, vibePair: 0, avoidedVibe: 0, sil: 0, fin: 0, aesthetic: 0, invalid: 0, n: 0 };
 const samples: string[] = [];
 /** Per aesthetic: looks, and looks with every silhouette limit met by at least one clothing piece */
 const silhouetteOk: Record<string, { n: number; ok: number }> = {};
@@ -105,7 +105,7 @@ for (const style of STYLES) {
       const invalid = typeof parseImageRequest(imageRequestFor(outfit, 'thin')) === 'string' ? 1 : 0;
 
       Object.assign(total, {
-        spread: total.spread + spread, season: total.season + season, shoeClash: total.shoeClash + shoeClash, shoeSeason: total.shoeSeason + shoeSeason,
+        spread: total.spread + spread, season: total.season + season, shoeClash: total.shoeClash + shoeClash, shoeSeason: total.shoeSeason + shoeSeason, legwearOpenToe: total.legwearOpenToe + (legwearClash(chosen, style.id) ? 1 : 0),
         colors: total.colors + colorNames.size, overColors: total.overColors + (colorNames.size > MAX_COLORS ? 1 : 0), loud: total.loud + loud, overLoud: total.overLoud + (loud > MAX_LOUD ? 1 : 0),
         setColor: total.setColor + setColor, volumeBoth: total.volumeBoth + +shape.volumeBoth, tightBoth: total.tightBoth + +shape.tightBoth, croppedLowRise: total.croppedLowRise + +shape.croppedLowRise,
         longOverLong: total.longOverLong + +shape.longOverLong, vibePair: total.vibePair + (vibe.strong.length + vibe.soft.length ? 1 : 0), avoidedVibe: total.avoidedVibe + (vibe.avoided ? 1 : 0),
@@ -137,6 +137,7 @@ console.table({
   'season clashes (lower better)': { value: pct(total.season) },
   'shoe formality clashes (lower better)': { value: pct(total.shoeClash) },
   'shoe season clashes (lower better)': { value: pct(total.shoeSeason) },
+  'tights/socks under open-toe shoes (must be 0)': { value: pct(total.legwearOpenToe) },
   'avg colors per look (lower better)': { value: (total.colors / total.n).toFixed(2) },
   [`looks over ${MAX_COLORS} colors (lower better)`]: { value: pct(total.overColors) },
   'avg loud pieces per look (lower better)': { value: (total.loud / total.n).toFixed(2) },

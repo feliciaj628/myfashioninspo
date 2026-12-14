@@ -2,12 +2,18 @@
 // static assets.
 
 import type { Env } from './env.js';
-import { getMe, postSendCode, postSignOut, postVerify } from './routes/account.js';
+import { getMe, postAccountDetails, postSendCode, postSignOut, postVerify } from './routes/account.js';
+import { celebrateTodaysBirthdays } from './birthday.js';
+import { redis } from './redis.js';
+import { sameSitePost, serveSite } from './site.js';
 import { postCheckout, postCheckoutConfirm, postStripeWebhook } from './routes/billing.js';
+import { getHomePhotoImage, getHomePhotos, getShareBanner, postHomePhoto } from './routes/homePhotos.js';
 import { getOutfitImage, postOutfitImage } from './routes/outfitImage.js';
 import { postReportImage } from './routes/reportImage.js';
+import { getPresets, postDeletePreset, postPreset } from './routes/presets.js';
 import { getProfile, postProfile } from './routes/profile.js';
 import { getRatings, postRating, postUndoRating } from './routes/ratings.js';
+import { getSaved, getSavedImage, getSavedPieces, postDeleteSaved, postDeleteSavedPiece, postSaved, postSavedPiece } from './routes/saved.js';
 
 type Handler = (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>;
 
@@ -18,18 +24,43 @@ const ROUTES: Record<string, Partial<Record<'GET' | 'POST', Handler>>> = {
   '/api/auth/verify': { POST: postVerify },
   '/api/auth/sign-out': { POST: postSignOut },
   '/api/me': { GET: getMe },
+  '/api/account/details': { POST: postAccountDetails },
   '/api/profile': { GET: getProfile, POST: postProfile },
+  '/api/presets': { GET: getPresets, POST: postPreset },
+  '/api/presets/delete': { POST: postDeletePreset },
   '/api/checkout': { POST: postCheckout },
   '/api/checkout/confirm': { POST: postCheckoutConfirm },
   '/api/stripe-webhook': { POST: postStripeWebhook },
   '/api/ratings': { GET: getRatings, POST: postRating },
   '/api/ratings/undo': { POST: postUndoRating },
+  '/api/saved': { GET: getSaved, POST: postSaved },
+  '/api/saved/delete': { POST: postDeleteSaved },
+  '/api/saved/image': { GET: getSavedImage },
+  '/api/saved/pieces': { GET: getSavedPieces, POST: postSavedPiece },
+  '/api/saved/pieces/delete': { POST: postDeleteSavedPiece },
+  '/api/home-photos': { GET: getHomePhotos, POST: postHomePhoto },
+  '/api/home-photos/image': { GET: getHomePhotoImage },
+  '/api/home-photos/share': { GET: getShareBanner },
 };
 
 export default {
+  // Daily (wrangler.jsonc triggers): birthday images and emails for today's birthdays
+  async scheduled(controller, env, ctx): Promise<void> {
+    const db = redis(env);
+    if (!db) return;
+    ctx.waitUntil(celebrateTodaysBirthdays(env, db, new Date(controller.scheduledTime)).then((n) => console.log(`Birthdays celebrated: ${n}`)));
+  },
+
   async fetch(request, env, ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!pathname.startsWith('/api/')) return serveSite(request, env);
+    // Another site's page can't post to the API (login CSRF: a hidden form signing the visitor into
+    // the attacker's account, which then receives their style profile). The body is read first, like
+    // every early answer below, so the connection stays usable.
+    if (!sameSitePost(request, pathname)) {
+      await request.arrayBuffer().catch(() => {});
+      return Response.json({ error: 'Cross-site request refused' }, { status: 403 });
+    }
     const route = ROUTES[pathname];
     if (!route) return Response.json({ error: 'Not found' }, { status: 404 });
     const handler = route[request.method as 'GET' | 'POST'];

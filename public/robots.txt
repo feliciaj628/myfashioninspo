@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /api/
+Disallow: /saved
+Disallow: /rate
+
+Sitemap: https://myfashioninspo.com/sitemap.xml

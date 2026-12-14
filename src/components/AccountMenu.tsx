@@ -1,11 +1,10 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import type { Me } from '../account.js';
-import type { DialogPurpose } from './AccountDialog';
+import type { Me } from '../client/account.js';
 
-/** Top-right profile button that opens a menu: who's signed in, images left today, and
- * buy / rate / sign in / sign out. Shows only what the site has set up (nothing at all when
- * accounts are off and limits can't be read). */
-export function AccountMenu({ me, onOpen, onSignOut }: { me: Me | null; onOpen: (purpose: DialogPurpose) => void; onSignOut: () => void }) {
+/** The avatar at the right of the nav bar, for a signed-in account: who's signed in, what the
+ * images left are made of (free today / extra), Profile details and Sign out. Pages, Buy and
+ * Sign in are in the bar itself. Renders nothing while signed out or when the site has no accounts. */
+export function AccountMenu({ me, onEditDetails, onSignOut }: { me: Me | null; onEditDetails: () => void; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -25,11 +24,9 @@ export function AccountMenu({ me, onOpen, onSignOut }: { me: Me | null; onOpen: 
     return () => document.removeEventListener('pointerdown', onPointer);
   }, [open]);
 
-  if (!me) return null;
+  const user = me?.user;
+  if (!me || !user) return null;
   const a = me.allowance;
-  const user = me.user;
-  const onRatePage = location.pathname.startsWith('/rate');
-  if (!a && !me.accounts) return null;
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -65,7 +62,7 @@ export function AccountMenu({ me, onOpen, onSignOut }: { me: Me | null; onOpen: 
     }
   };
 
-  const initial = user?.email.trim().charAt(0).toUpperCase();
+  const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
 
   return (
     <div className="account-menu" ref={rootRef}>
@@ -76,17 +73,12 @@ export function AccountMenu({ me, onOpen, onSignOut }: { me: Me | null; onOpen: 
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={user ? `Account menu for ${user.email}` : 'Account menu'}
+        aria-label={`Account menu for ${user.name || user.email}`}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onButtonKey}
       >
         <span className="avatar" aria-hidden="true">
-          {initial ?? (
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <circle cx="12" cy="8.5" r="3.8" />
-              <path d="M4.8 20c1.1-3.6 3.9-5.5 7.2-5.5s6.1 1.9 7.2 5.5" />
-            </svg>
-          )}
+          {initial}
         </span>
         <svg className="account-caret" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -96,11 +88,10 @@ export function AccountMenu({ me, onOpen, onSignOut }: { me: Me | null; onOpen: 
       {open && (
         <div id={menuId} ref={menuRef} className="account-dropdown" role="menu" aria-label="Account" onKeyDown={onMenuKey}>
           <div className="account-summary">
-            {me.accounts && (
-              <p className="account-who" title={user?.email}>
-                {user ? user.email : 'Not signed in'}
-              </p>
-            )}
+            <p className="account-who" title={user.email}>
+              {user.name || user.email}
+            </p>
+            {user.name && <p className="account-email muted">{user.email}</p>}
             {a && (
               <p className="allowance">
                 {a.unlimited ? (
@@ -127,30 +118,14 @@ export function AccountMenu({ me, onOpen, onSignOut }: { me: Me | null; onOpen: 
             )}
           </div>
 
-          {me.accounts && (
-            <div className="account-items">
-              {me.payments && (
-                <button type="button" role="menuitem" tabIndex={-1} onClick={choose(() => onOpen('buy'))}>
-                  Buy images
-                </button>
-              )}
-              {/* Raters get a link to the private rating page, and back */}
-              {user && me.rater && (
-                <a role="menuitem" tabIndex={-1} href={onRatePage ? '/' : '/rate'} onClick={() => close(false)}>
-                  {onRatePage ? 'Back to outfits' : 'Rate outfits'}
-                </a>
-              )}
-              {user ? (
-                <button type="button" role="menuitem" tabIndex={-1} onClick={choose(onSignOut)}>
-                  Sign out
-                </button>
-              ) : (
-                <button type="button" role="menuitem" tabIndex={-1} onClick={choose(() => onOpen('sign-in'))}>
-                  Sign in
-                </button>
-              )}
-            </div>
-          )}
+          <div className="account-items">
+            <button type="button" role="menuitem" tabIndex={-1} onClick={choose(onEditDetails)}>
+              Profile details
+            </button>
+            <button type="button" role="menuitem" tabIndex={-1} onClick={choose(onSignOut)}>
+              Sign out
+            </button>
+          </div>
         </div>
       )}
     </div>

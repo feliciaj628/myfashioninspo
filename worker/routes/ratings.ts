@@ -138,7 +138,7 @@ export async function postRating(request: Request, env: Env): Promise<Response> 
 export async function postUndoRating(request: Request, env: Env): Promise<Response> {
   const r = await rater(env, request);
   if (!r) return notFound();
-  const last = (await r.db.command('RPOP', listKey(r.user.id))) as string | null;
-  const total = Number(await r.db.command('LLEN', listKey(r.user.id)));
-  return Response.json({ undone: last ? (JSON.parse(last) as Rating).outfitId : null, total });
+  // One round trip: the pipeline runs in order, so the count is taken after the removal
+  const [last, total] = (await r.db.pipeline([['RPOP', listKey(r.user.id)], ['LLEN', listKey(r.user.id)]])) as [string | null, number];
+  return Response.json({ undone: last ? (JSON.parse(last) as Rating).outfitId : null, total: Number(total) });
 }

@@ -3,7 +3,7 @@
 // picture. Links are kept for the session, so switching model size back and forth reuses them
 // instead of asking again.
 
-import type { ImageRequest } from './outfitImage.js';
+import type { ImageRequest } from '../shared/outfitImage.js';
 
 /** Keep a few recent links; older ones are dropped */
 const KEEP = 12;

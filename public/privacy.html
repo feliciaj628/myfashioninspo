@@ -2,7 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -34,6 +36,11 @@
         sent as the outfit description that asks the image generator for a picture.</li>
         <li><strong>Email address</strong> — only if you sign in or buy images. Used to send your
         sign-in code, keep your account, and attach bought images to it.</li>
+        <li><strong>Name and birthday</strong> — only if you add them under Profile details. The
+        name is shown to you in the account menu and used in your birthday email; the birthday gives
+        you free images on it each year, with an email telling you they've arrived. Stored with your
+        account. The name can be changed or removed any time; the birthday can't be changed once added
+        (email us to remove it).</li>
         <li><strong>Connection address (IP)</strong> — a keyed hash of it, used to enforce the free
         daily image limit and to rate-limit sign-in code requests. We store the hash, not the raw
         address, and only for 24 hours.</li>
@@ -43,6 +50,10 @@
         <li><strong>Outfit ratings</strong> — only for accounts invited to rate outfits. Each rating
         (the outfit's pieces, the style profile it was built for, and the answer) is stored with the
         account and used to improve how outfits are put together.</li>
+        <li><strong>Saved outfits and pieces</strong> — when you're signed in and press Save or the ♡
+        beside a piece: the outfit's pieces, styling rules and picture, or the piece's description and
+        shopping link, stored with your account so you can come back to them. Remove them on the Saved
+        page to delete them.</li>
       </ul>
 
       <h2>What we don't do</h2>
@@ -55,9 +66,9 @@
       <h2>Services we use</h2>
       <table>
         <tr><th>Service</th><th>Used for</th><th>Data sent</th></tr>
-        <tr><td>Cloudflare</td><td>Hosting &amp; the site's API</td><td>Request data to serve the site</td></tr>
-        <tr><td>Upstash</td><td>Daily limits, accounts, credits, style profiles, ratings</td><td>Hashed IP, hashed codes, user id, counters, signed-in style profile, outfit ratings</td></tr>
-        <tr><td>Resend</td><td>Sign-in code emails</td><td>Your email address and the code</td></tr>
+        <tr><td>Cloudflare</td><td>Hosting, the site's API, saved-outfit pictures</td><td>Request data to serve the site; pictures of outfits you save</td></tr>
+        <tr><td>Upstash</td><td>Daily limits, accounts, credits, style profiles, saved outfits and pieces, ratings</td><td>Hashed IP, hashed codes, user id, counters, signed-in style profile, saved outfits and pieces, outfit ratings</td></tr>
+        <tr><td>Resend</td><td>Sign-in code and birthday emails</td><td>Your email address, the code, and your name if you added one</td></tr>
         <tr><td>Stripe</td><td>Payment for image packs</td><td>Email + order details; card only to Stripe</td></tr>
         <tr><td>Pollinations</td><td>Generating outfit images</td><td>The outfit description (no identity)</td></tr>
         <tr><td>GitHub</td><td>"Report a problem" issues</td><td>The reported outfit + note</td></tr>
@@ -65,8 +76,8 @@
 
       <h2>Retention</h2>
       <p>Sign-in sessions last 60 days. Daily image counters expire after 24 hours. Sign-in codes
-      expire after 10 minutes. Your account (email + bought-image count, your style profile, and
-      ratings if you rate outfits) is kept while you use the service; email us to delete it.</p>
+      expire after 10 minutes. Your account (email, name and birthday if you added them, bought-image count, your style profile, saved
+      outfits and pieces, and ratings if you rate outfits) is kept while you use the service; email us to delete it.</p>
 
       <h2>Your choices</h2>
       <p>Clearing this site's data in your browser removes the style profile saved there; a signed-in

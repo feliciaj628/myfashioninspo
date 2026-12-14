@@ -9,10 +9,10 @@
 // every image and prompt. Each image is a real, paid render; the pollen each one cost is printed.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { buildPrompt, IMAGE_SIZE } from '../src/catalog.js';
-import { EMPTY_HISTORY, generateOutfits } from '../src/engine.js';
-import { imageRequestFor } from '../src/outfitImage.js';
-import { EMPTY_PROFILE, type Outfit, type Profile } from '../src/types.js';
+import { buildPrompt, IMAGE_SIZE } from '../src/engine/catalog.js';
+import { EMPTY_HISTORY, generateOutfits } from '../src/engine/engine.js';
+import { imageRequestFor } from '../src/shared/outfitImage.js';
+import { EMPTY_PROFILE, type Outfit, type Profile } from '../src/shared/types.js';
 
 const [countArg, ...modelArgs] = process.argv.slice(2);
 const count = Number(countArg) || 6;

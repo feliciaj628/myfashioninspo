@@ -13,7 +13,11 @@
   --danger: #b3412f;
   --danger-bg: #fbeeeb;
   --radius: 12px;
-  --focus: 0 0 0 3px rgba(63, 111, 153, 0.35);
+  /* Side margin of the page; the nav bar's contents and full-bleed strips (home examples) use it too */
+  --gutter: 1.5rem;
+  /* Keyboard focus: a white gap then a solid accent ring, so it stands out (at least 3:1) on the
+   * light page, white cards and the dark accent buttons alike */
+  --focus: 0 0 0 2px #fff, 0 0 0 4px var(--accent-hover);
   /* Mulish: soft, even letterforms that sit quietly under Marcellus' classical capitals */
   --font-sans: 'Mulish', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   /* Georgia stands in while Marcellus loads, and if it's ever blocked */
@@ -34,8 +38,11 @@ body {
 
 /* Titles get the serif; small labels (The pieces, section toggles) stay sans for legibility.
  * Marcellus has a single weight, so headings use it as-is instead of a faked bold. */
-.top h1,
+.navbar .brand,
+.home h1,
+.home h2,
 .panel-head h2,
+.empty-state h1,
 .empty-state h2,
 .outfit-head h2 {
   font-family: var(--font-serif);
@@ -102,32 +109,176 @@ a:focus-visible {
 .app {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 2rem 1.5rem 3rem;
+  padding: 1.25rem var(--gutter) 3rem;
 }
 
-.top {
-  margin-bottom: 1.75rem;
+/* Nav bar: full width, sticks to the top; its contents line up with the page below */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
 }
 
-.top h1 {
-  font-size: 2rem;
-  letter-spacing: -0.005em;
-}
-
-.tagline {
-  color: var(--muted);
-  margin-top: 0.25rem;
-}
-
-.top-row {
+.navbar-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0.6rem var(--gutter);
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem 2rem;
+  align-items: center;
+  gap: 0.5rem 1.75rem;
   flex-wrap: wrap;
 }
 
-/* Profile button + dropdown, top right */
+.brand {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-links {
+  display: flex;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Flex centres the label when touch screens make the link taller (44px) */
+.nav-links a {
+  display: flex;
+  align-items: center;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.nav-links a:hover {
+  color: var(--accent-hover);
+  background: var(--surface-2);
+}
+
+/* The darker accent: the regular one on the pale pill is just under 4.5:1 */
+.nav-links a.active {
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.nav-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.nav-allowance {
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.nav-buy,
+.nav-sign-in {
+  padding: 0.4rem 1rem;
+  font-size: 0.85rem;
+}
+
+/* Narrow screens: two rows. The brand and Sign in (or the account) on top; below, the page links as
+ * tabs underlined at the bar's bottom edge, with Buy as a plain link at the right. The actions box
+ * dissolves (display: contents) so its buttons can sit in different rows. */
+@media (max-width: 640px) {
+  :root {
+    --gutter: 1.25rem;
+  }
+
+  .navbar-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'brand account'
+      'links buy';
+    align-items: center;
+    gap: 0.35rem 1rem;
+    padding: 0.55rem var(--gutter) 0;
+  }
+
+  .brand {
+    grid-area: brand;
+    font-size: 1.25rem;
+  }
+
+  .nav-actions {
+    display: contents;
+  }
+
+  .nav-sign-in,
+  .account-menu {
+    grid-area: account;
+    justify-self: end;
+  }
+
+  .nav-sign-in {
+    padding: 0.45rem 1.15rem;
+  }
+
+  .nav-links {
+    grid-area: links;
+    gap: 1.25rem;
+  }
+
+  .nav-links a,
+  .nav-links a:hover,
+  .nav-links a.active {
+    padding: 0.55rem 0 0.65rem;
+    border-radius: 0;
+    background: none;
+  }
+
+  .nav-links a.active {
+    box-shadow: inset 0 -2px var(--accent-hover);
+  }
+
+  .nav-buy,
+  .nav-buy:hover {
+    grid-area: buy;
+    justify-self: end;
+    padding: 0.55rem 0 0.65rem;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: var(--accent-hover);
+    font-weight: 600;
+  }
+
+  .nav-buy:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .nav-allowance {
+    display: none;
+  }
+}
+
+/* Hidden on screen, still read by screen readers */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Avatar + dropdown at the right end of the nav bar (signed in) */
 .account-menu {
   position: relative;
 }
@@ -136,7 +287,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.25rem 0.6rem 0.25rem 0.25rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.2rem;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
@@ -150,8 +301,8 @@ a:focus-visible {
 .avatar {
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 1.85rem;
+  height: 1.85rem;
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent);
@@ -168,14 +319,7 @@ a:focus-visible {
   transform: rotate(180deg);
 }
 
-/* On narrow screens the button wraps under the title at the left, so the menu opens rightward */
-@media (max-width: 640px) {
-  .account-dropdown {
-    right: auto;
-    left: 0;
-  }
-}
-
+/* The avatar sits at the bar's right edge, so the menu opens leftward under it */
 .account-dropdown {
   position: absolute;
   top: calc(100% + 0.45rem);
@@ -243,7 +387,7 @@ a:focus-visible {
 }
 
 .notice {
-  margin-top: 1rem;
+  margin-bottom: 1.25rem;
   padding: 0.7rem 1rem;
   border-radius: var(--radius);
   background: var(--surface-2);
@@ -291,6 +435,18 @@ a:focus-visible {
   gap: 0.3rem;
   font-size: 0.88rem;
   font-weight: 600;
+}
+
+/* Stacked fields (profile details: email, name, birthday) get room between them */
+.field + .field {
+  margin-top: 1.1rem;
+}
+
+/* A note under a field's input sits close to it, in regular weight */
+.field small {
+  font-weight: 400;
+  font-size: 0.8rem;
+  margin-top: 0.1rem;
 }
 
 .field input {
@@ -407,8 +563,8 @@ a:focus-visible {
   border-radius: var(--radius);
   padding: 1.1rem 1.25rem 0.5rem;
   position: sticky;
-  top: 1.5rem;
-  max-height: calc(100vh - 3rem);
+  top: calc(var(--nav-h, 3.5rem) + 0.75rem);
+  max-height: calc(100dvh - var(--nav-h, 3.5rem) - 1.5rem);
   overflow-y: auto;
 }
 
@@ -612,6 +768,96 @@ a:focus-visible {
   margin-top: 0.9rem;
 }
 
+/* Style presets (admins): the first section of the profile panel */
+.admin-badge {
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  background: var(--surface-2);
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+}
+
+.preset-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.6rem;
+}
+
+.preset {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.preset.active {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.preset-load,
+.preset-delete {
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.preset-load {
+  padding: 0.3rem 0.2rem 0.3rem 0.75rem;
+}
+
+.preset-delete {
+  padding: 0.3rem 0.6rem 0.3rem 0.35rem;
+  color: var(--muted);
+}
+
+.preset.active .preset-load,
+.preset.active .preset-delete {
+  color: #fff;
+}
+
+.preset:not(.active) .preset-load:hover {
+  color: var(--accent);
+}
+
+.preset-delete:hover {
+  color: var(--danger);
+}
+
+.preset-save {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.preset-save input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.preset-save input:focus-visible {
+  border-color: var(--accent);
+}
+
+.preset-save button {
+  font-size: 0.8rem;
+  padding: 0.4rem 0.9rem;
+}
+
 .tag-input + .tag-input {
   margin-top: 1rem;
 }
@@ -689,6 +935,37 @@ a:focus-visible {
   gap: 1rem;
   margin-bottom: 1.25rem;
   flex-wrap: wrap;
+}
+
+/* Side-by-side layout: the toolbar sticks under the nav bar, so Generate is always in reach while
+ * looking at a photo. --nav-h and --toolbar-h are measured live (App.tsx). */
+@media (min-width: 901px) {
+  .toolbar {
+    position: sticky;
+    top: var(--nav-h, 3.5rem);
+    z-index: 10;
+    margin: -1.25rem 0 0.75rem;
+    padding: 1rem 0 0.75rem;
+    background: var(--bg);
+  }
+}
+
+/* Phones and narrow tablets: the profile panel comes first, so Generate rides at the bottom of the
+ * screen instead of sitting under it */
+@media (max-width: 900px) {
+  .toolbar > .primary {
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    z-index: 20;
+    padding: 0.85rem 1.4rem;
+    box-shadow: 0 8px 24px rgba(27, 36, 48, 0.22);
+  }
+
+  .app {
+    padding-bottom: 6rem;
+  }
 }
 
 /* Pickers take the free width (their chips wrap) so the Generate button stays on the right;
@@ -775,6 +1052,7 @@ a:focus-visible {
   text-align: center;
 }
 
+.empty-state h1,
 .empty-state h2 {
   font-size: 1.15rem;
   margin-bottom: 0.5rem;
@@ -801,6 +1079,268 @@ a:focus-visible {
 
 .outfit-head {
   margin-bottom: 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem 1.5rem;
+  flex-wrap: wrap;
+}
+
+/* Save, top right of a card; under the title, left-aligned, once the header wraps */
+.save-look {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+  max-width: 16rem;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .save-look {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+.save-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 1rem;
+}
+
+.save-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.save-hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.save-error {
+  font-size: 0.8rem;
+  color: var(--danger);
+}
+
+.save-done {
+  font-size: 0.85rem;
+  color: var(--text);
+  padding-top: 0.4rem;
+}
+
+.save-done a {
+  color: var(--accent);
+}
+
+.save-mark {
+  color: var(--accent);
+}
+
+/* Saved outfits page (/saved) */
+.saved {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.saved-head h1 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+}
+
+.saved-tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+/* Outfits tab: a grid of 2:3 tiles, as many per row as fit */
+.saved-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 1rem;
+}
+
+.saved-tile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.4s ease;
+}
+
+.saved-tile:hover {
+  border-color: var(--accent);
+}
+
+/* The tile of the look whose dialog just closed */
+.saved-tile.flash {
+  border-color: var(--accent);
+  box-shadow: var(--focus);
+}
+
+.saved-tile img,
+.saved-tile-blank {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.saved-tile-blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.saved-tile-text {
+  display: flex;
+  flex-direction: column;
+  padding: 0.45rem 0.6rem 0.55rem;
+}
+
+.saved-tile-text .eyebrow {
+  font-size: 0.58rem;
+  margin-bottom: 0.1rem;
+}
+
+.saved-tile-name {
+  font-family: var(--font-serif);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+/* A saved look opened from the grid: the outfit card's layout in a dialog; a full-screen sheet on
+ * phones */
+.look-dialog {
+  width: min(60rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  border: 0;
+  border-radius: var(--radius);
+  padding: 0 1.5rem 1.5rem;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 18px 50px rgba(27, 36, 48, 0.25);
+  overscroll-behavior: contain;
+}
+
+.look-dialog::backdrop {
+  background: rgba(27, 36, 48, 0.45);
+}
+
+/* Prev / count / Next / Close: pinned to the top while the look scrolls under it */
+.look-dialog-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 -1.5rem 1.25rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.look-dialog-bar .secondary {
+  padding: 0.35rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.look-dialog-bar .secondary:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: var(--surface);
+}
+
+.look-dialog-count {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.look-dialog-close {
+  margin-left: auto;
+}
+
+.look-remove {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+  max-width: 16rem;
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .look-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+    padding: 0 1rem 1.5rem;
+  }
+
+  .look-dialog-bar {
+    margin: 0 -1rem 1rem;
+    padding: 0.6rem 1rem;
+  }
+
+  .look-dialog .image-frame {
+    width: min(100%, 22rem);
+    justify-self: center;
+  }
+
+  .look-remove {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+.saved-pieces {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.5rem;
+}
+
+.saved-pieces section + section {
+  margin-top: 1.25rem;
+}
+
+.saved-pieces ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.saved-pieces li {
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.saved-pieces li:last-child {
+  border-bottom: none;
 }
 
 .eyebrow {
@@ -837,6 +1377,70 @@ a:focus-visible {
 
 .image-frame {
   margin: 0;
+}
+
+/* Generator card: title + Save and the pieces beside the photo (photo first on phones), so the
+ * photo starts at the top of the card */
+.outfit-body.with-head {
+  grid-template-areas: 'photo head' 'photo pieces';
+  grid-template-rows: auto 1fr;
+  row-gap: 1rem;
+}
+
+.outfit-body.with-head > .outfit-head {
+  grid-area: head;
+  margin-bottom: 0;
+}
+
+/* Beside the photo the title column is narrow, so Save goes under the title, left-aligned */
+.outfit-body.with-head .save-look {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.outfit-body.with-head > .image-frame {
+  grid-area: photo;
+  /* "Generate" brings the new photo into view just under the sticky bars */
+  scroll-margin-top: calc(var(--nav-h, 3.5rem) + 0.75rem);
+}
+
+.outfit-body.with-head > .pieces {
+  grid-area: pieces;
+}
+
+/* Side-by-side layout: the photo is never taller than the screen left under the nav bar and the
+ * sticky toolbar (less the card's padding and the caption), so the whole look shows at once. The
+ * column narrows to match, and the title and pieces take the freed width. */
+@media (min-width: 901px) {
+  .outfit-body.with-head {
+    grid-template-columns: minmax(0, min(360px, max(220px, calc((100dvh - var(--nav-h, 3.5rem) - var(--toolbar-h, 6rem) - 4.75rem) * 2 / 3)))) minmax(0, 1fr);
+  }
+
+  .outfit-body.with-head > .image-frame {
+    scroll-margin-top: calc(var(--nav-h, 3.5rem) + var(--toolbar-h, 6rem) + 0.75rem);
+  }
+}
+
+/* Phones and narrow tablets: photo, then title, then pieces. The photo fits between the nav bar
+ * and the floating Generate button (about 5rem with its margin), and Generate scrolls it there */
+@media (max-width: 900px) {
+  .outfit-body.with-head > .image-frame {
+    scroll-margin-top: calc(var(--nav-h, 3.5rem) + 0.75rem);
+    scroll-margin-bottom: 5.5rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .outfit-body.with-head {
+    grid-template-areas: 'photo' 'head' 'pieces';
+    grid-template-rows: none;
+  }
+
+  .outfit-body.with-head > .image-frame {
+    /* 100dvh less the nav bar, the button area, and the card's padding and caption */
+    width: min(100%, calc((100dvh - var(--nav-h, 3.5rem) - 5.5rem - 4.5rem) * 2 / 3));
+    justify-self: center;
+  }
 }
 
 .image-frame img {
@@ -1027,6 +1631,22 @@ a:focus-visible {
   color: var(--text);
 }
 
+/* "Use on home page" (site owner): spot chips and caption fields, inside the report-form box */
+.home-photo-form .field {
+  margin-top: 0.6rem;
+}
+
+.home-photo-slots {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.home-photo-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 .report-option input:focus-visible {
   outline: none;
   box-shadow: var(--focus);
@@ -1078,6 +1698,51 @@ a:focus-visible {
 
 .piece-color {
   font-weight: 500;
+}
+
+/* Name (and "from:" line) take the row; the ♡ sits at its right end */
+.piece-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.piece-from {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.piece-from:hover,
+.piece-from:focus-visible {
+  color: var(--accent);
+}
+
+.piece-heart {
+  flex-shrink: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1;
+  padding: 0.15rem 0.35rem;
+  margin: -0.15rem -0.35rem 0 0;
+}
+
+.piece-heart:hover,
+.piece-heart.saved {
+  color: var(--accent);
+}
+
+.piece-heart:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.piece-error {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+  color: var(--danger);
 }
 
 /* Each piece links to a shopping search for it; reads as the piece name, underlined on hover */
@@ -1142,7 +1807,7 @@ a:focus-visible {
   margin-bottom: 1.25rem;
 }
 
-.rate-head h2 {
+.rate-head h1 {
   font-family: var(--font-serif);
   font-weight: 400;
   font-size: 1.5rem;
@@ -1179,6 +1844,33 @@ a:focus-visible {
 
 .rate-links a {
   color: var(--accent);
+}
+
+/* The rated profile under the question: one small labelled pill per fact, wrapping as needed */
+.rate-profile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.rate-profile li {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.rate-profile-label {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .rate-answers {
@@ -1268,4 +1960,633 @@ a:focus-visible {
 
 .rate-keys {
   margin: 1rem 0 0;
+}
+
+/* Home page (/) */
+.home {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Sections are full-width bands: the page's pale background, alternating with white (band-white).
+ * Side padding narrows the content to about 990px on a wide screen, so the page reads calm rather
+ * than stretched; it shrinks with the window so tablets keep usable width. */
+.home > section {
+  padding: 5rem clamp(0rem, 11.8vw - 5.6rem, 5rem);
+}
+
+/* A white band fades in and out of the pale page (an ombre, not a hard edge). border-image paints a
+ * vertical gradient out to the window's edges (outset 100vmax sideways) and --fade above and below
+ * the section, so each soft transition is centred on the boundary. It's painted like a background:
+ * under every section's content, and it never widens the page or adds a scrollbar. */
+.home > .band-white {
+  --fade: 4.5rem;
+  border-image: linear-gradient(to bottom, var(--bg), var(--surface) calc(2 * var(--fade)), var(--surface) calc(100% - 2 * var(--fade)), var(--bg)) fill 0 /
+    0 / var(--fade) 100vmax;
+}
+
+/* Cards inside a white band take the pale background instead, so they still stand out */
+.band-white .home-steps li,
+.band-white .home-systems > div,
+.band-white .home-pack {
+  background: var(--bg);
+}
+
+.home > .home-hero {
+  /* Breathing room under the nav bar before the hero */
+  padding-top: 6rem;
+}
+
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 3.5rem;
+}
+
+/* No word left alone on a heading's last line */
+.home h1,
+.home h2 {
+  text-wrap: balance;
+}
+
+.home-hero h1 {
+  font-size: clamp(1.9rem, 3vw, 2.6rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.home-lede {
+  margin-top: 1.1rem;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--muted);
+  max-width: 32rem;
+}
+
+.home-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin-top: 2rem;
+}
+
+/* The main call to action, as a button (sign up) or a link (create) */
+.home-cta {
+  display: inline-block;
+  font-size: 0.95rem;
+  padding: 0.8rem 1.6rem;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.home-secondary {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-secondary:hover {
+  color: var(--accent-hover);
+}
+
+.home-fineprint {
+  margin-top: 1rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* Three photos, the middle one raised a little */
+.home-hero-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.home-hero-photos img,
+.home-looks img,
+.home-photo-placeholder {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.home-hero-photos > :nth-child(2) {
+  margin-top: -1.5rem;
+}
+
+.home-hero-photos > :nth-child(odd) {
+  margin-top: 1.5rem;
+}
+
+.home-section .eyebrow {
+  letter-spacing: 0.12em;
+  margin-bottom: 0.6rem;
+}
+
+.home-section h2,
+.home-closing h2 {
+  font-size: clamp(1.4rem, 2vw, 1.7rem);
+}
+
+/* A short accent rule under each section heading */
+.home-section h2::after {
+  content: '';
+  display: block;
+  width: 2.5rem;
+  height: 2px;
+  margin-top: 0.9rem;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.home-section-lede {
+  margin-top: 1rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 38rem;
+}
+
+.home-steps {
+  list-style: none;
+  margin: 2rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.home-steps li,
+.home-systems > div,
+.home-pack {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.4rem 1.5rem;
+}
+
+.home-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  margin-bottom: 0.85rem;
+  font-size: 0.9rem;
+}
+
+.home-steps h3 {
+  font-size: 1rem;
+}
+
+.home-steps p,
+.home-systems dd {
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.home-looks {
+  list-style: none;
+  margin: 2rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.home-looks figure {
+  margin: 0;
+}
+
+.home-looks figcaption {
+  margin-top: 0.7rem;
+}
+
+/* One line each for season, Kibbe type and occasion, set close together so they read as one label */
+.home-look-caption {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.home-systems {
+  margin: 2rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.home-systems dt {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.home-packs {
+  list-style: none;
+  margin: 2rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.home-pack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.home-pack.featured {
+  border-color: var(--accent);
+  box-shadow: var(--focus);
+}
+
+.home-pack-label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.home-pack-price {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.home-pack-note {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* Closes the page right after the last band; the band's own bottom padding is the gap above it.
+ * Same width as the content above it (the section side padding, as margin) */
+.home > .home-closing {
+  text-align: center;
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: 3.25rem 1.5rem;
+  margin: 0 clamp(0rem, 11.8vw - 5.6rem, 5rem) 2rem;
+}
+
+/* After a white band (pricing hidden), the box sits where the band fades back to the pale page, so it
+ * gets room for the fade plus a gap of its own */
+.home > .band-white + .home-closing {
+  margin-top: 7.5rem;
+}
+
+.home-closing p {
+  margin: 0.6rem auto 1.6rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+  max-width: 32rem;
+}
+
+@media (max-width: 1000px) {
+  .home-looks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .home-systems {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Phones and small tablets: one column, laid out for the width rather than the desktop squeezed.
+ * Cards give way to lists and hairlines, the examples become a strip to swipe, and every call to
+ * action is a full-width button. */
+@media (max-width: 760px) {
+  .home > section {
+    padding: 3.5rem 0;
+  }
+
+  .home > .band-white {
+    --fade: 2.5rem;
+  }
+
+  .home-section h2,
+  .home-closing h2 {
+    font-size: 1.75rem;
+    line-height: 1.2;
+  }
+
+  .home-section-lede {
+    font-size: 1rem;
+  }
+
+  /* Hero: headline, lede and both buttons first, so the sign-up fits on the first screen; the photos
+   * follow as a collage (one tall photo beside two stacked) whose top shows above the fold */
+  .home > .home-hero {
+    padding-top: 2.25rem;
+  }
+
+  .home-hero {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+
+  .home-hero h1 {
+    font-size: clamp(2rem, 9vw, 2.6rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+  }
+
+  .home-lede {
+    font-size: 1.02rem;
+  }
+
+  .home-actions,
+  .home-fineprint {
+    max-width: 28rem;
+  }
+
+  .home-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+    margin-top: 1.75rem;
+  }
+
+  .home-actions .home-cta {
+    padding: 0.95rem 1.5rem;
+    font-size: 1rem;
+    text-align: center;
+  }
+
+  .home-actions .home-secondary {
+    display: block;
+    padding: 0.85rem 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .home-actions .home-secondary:hover {
+    border-color: var(--accent);
+  }
+
+  .home-fineprint {
+    text-align: center;
+  }
+
+  /* Columns 2:1 and the gap make all three photos 2:3, the tall one exactly twice the small ones.
+   * Capped so a small tablet doesn't get a photo taller than its screen. */
+  .home-hero-photos {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 0.5rem;
+    max-width: 28rem;
+  }
+
+  .home-hero-photos > :nth-child(n) {
+    margin-top: 0;
+  }
+
+  .home-hero-photos > :first-child {
+    grid-row: span 2;
+  }
+
+  .home-hero-photos > :not(:first-child) {
+    align-self: stretch;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  /* How it works: a numbered line down the left instead of three boxes */
+  .home-steps {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 1.75rem;
+  }
+
+  .home-section .home-steps li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    column-gap: 1rem;
+    padding: 0 0 1.75rem;
+    background: none;
+    border: none;
+    border-radius: 0;
+  }
+
+  .home-section .home-steps li:last-child {
+    padding-bottom: 0;
+  }
+
+  /* The thread from one number to the next */
+  .home-steps li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 2.75rem;
+    bottom: 0.25rem;
+    left: calc(1.25rem - 0.5px);
+    width: 1px;
+    background: var(--border);
+  }
+
+  .home-step-num {
+    grid-row: span 2;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    color: var(--accent-hover);
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.1rem;
+  }
+
+  .home-steps h3 {
+    align-self: center;
+    padding-top: 0.1rem;
+    font-size: 1.05rem;
+  }
+
+  .home-steps p {
+    margin-top: 0.3rem;
+    font-size: 0.92rem;
+  }
+
+  /* Examples: a strip that runs to the screen's edges and snaps photo by photo; the next photo peeks
+   * in at the right, which says there's more */
+  .home-looks {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(62%, 15rem);
+    gap: 0.85rem;
+    margin: 1.75rem calc(-1 * var(--gutter)) 0;
+    padding: 0 var(--gutter) 0.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .home-looks::-webkit-scrollbar {
+    display: none;
+  }
+
+  .home-looks li {
+    scroll-snap-align: start;
+  }
+
+  .home-looks figcaption {
+    margin-top: 0.8rem;
+  }
+
+  /* The season as the photo's title, type and occasion quieter beneath it */
+  .home-look-caption {
+    gap: 0.1rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .home-look-caption > :first-child {
+    font-family: var(--font-serif);
+    font-size: 1.15rem;
+    color: var(--text);
+  }
+
+  /* Style systems: an index between hairlines rather than four boxes */
+  .home-systems {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .home-section .home-systems > div {
+    padding: 1.25rem 0;
+    background: none;
+    border: none;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+  }
+
+  .home-systems dt {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.25rem;
+  }
+
+  .home-systems dd {
+    margin-top: 0.35rem;
+    font-size: 0.92rem;
+  }
+
+  /* Pricing: one card, a row per option, the price at the right; the best value tinted and tagged */
+  .home-packs {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 1.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .home-section .home-pack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label price'
+      'note price';
+    align-items: center;
+    gap: 0.2rem 1rem;
+    padding: 1.15rem 1.25rem;
+    background: none;
+    border: none;
+    border-radius: 0;
+  }
+
+  .home-pack + .home-pack {
+    border-top: 1px solid var(--border);
+  }
+
+  .home-section .home-pack.featured {
+    background: var(--accent-soft);
+    box-shadow: none;
+  }
+
+  .home-pack-label {
+    grid-area: label;
+  }
+
+  .home-pack-price {
+    grid-area: price;
+    font-size: 1.3rem;
+  }
+
+  .home-pack-note {
+    grid-area: note;
+  }
+
+  .home-pack.featured .home-pack-note {
+    justify-self: start;
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    background: var(--accent-hover);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .home > .home-closing {
+    padding: 2.75rem 1.5rem;
+    margin-bottom: 0;
+  }
+
+  .home > .band-white + .home-closing {
+    margin-top: 4.5rem;
+  }
+
+  .home-closing .home-cta {
+    display: block;
+    width: 100%;
+    padding: 0.95rem 1.5rem;
+    font-size: 1rem;
+  }
+}
+
+/* Touch screens: controls at least 44px tall, the size a fingertip can hit reliably */
+@media (pointer: coarse) {
+  .chip,
+  .segmented button,
+  .nav-links a,
+  .nav-actions button,
+  .preset-load,
+  .preset-delete {
+    min-height: 44px;
+  }
+
+  .segmented button {
+    min-width: 44px;
+  }
+
+  .site-footer a,
+  .home-secondary {
+    display: inline-block;
+    padding: 0.7rem 0.25rem;
+  }
 }

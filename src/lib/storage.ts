@@ -1,5 +1,7 @@
-import { EMPTY_PROFILE, MODEL_SIZES, type Profile } from './types.js';
-import { LEGACY_STYLE_IDS, OCCASIONS, STYLES } from './styleData.js';
+import { EMPTY_PROFILE, MODEL_SIZES, type Profile } from '../shared/types.js';
+// Only the id lists, not styleData.ts: every page loads the saved profile, and styleData would bring
+// the styling rules and garment traits into the home page's download (see styleIds.ts)
+import { LEGACY_STYLE_IDS, OCCASION_IDS, STYLE_IDS } from './styleIds.js';
 
 const PROFILE_KEY = 'sg-profile';
 
@@ -41,12 +43,12 @@ export function migrateProfile(saved: unknown): Profile {
     (loaded as Profile).styles = [];
   }
   // Migration: old style ids (classic, edgy…) map to their closest aesthetic; unknown ids drop
-  const known = new Set(STYLES.map((s) => s.id));
+  const known = new Set<string>(STYLE_IDS);
   (loaded as Profile).styles = [
     ...new Set((loaded as Profile).styles.map((id) => LEGACY_STYLE_IDS[id] ?? id).filter((id) => known.has(id))),
   ];
   // Migration: Travel was removed as an occasion; anyone who had it picked gets Everyday casual
-  if (!OCCASIONS.some((o) => o.id === (loaded as Profile).occasion)) {
+  if (!OCCASION_IDS.some((id) => id === (loaded as Profile).occasion)) {
     (loaded as Profile).occasion = 'everyday';
   }
   // Migration: if old profile had aesthetics (removed field), reset to defaults

@@ -11,18 +11,16 @@
 import { createHmac } from 'node:crypto';
 import type { User } from './auth.js';
 import { creditKey } from './credits.js';
-import { clientIp, isProduction, onEmailList, type Env } from './env.js';
-import { redis } from './redis.js';
+import { isProduction, onEmailList, visitorAddress, type Env } from './env.js';
+import { redis, type RedisArg } from './redis.js';
 
 /** Defaults; override with DAILY_IMAGE_LIMIT_PER_VISITOR / DAILY_IMAGE_LIMIT_SITE */
 const DEFAULT_LIMITS = { visitor: 15, site: 200 };
 /** Counters outlive their day by a day, then Redis deletes them */
 const KEY_TTL_SECONDS = 2 * 24 * 60 * 60;
 
-/** `free`: today's free images are used up and there are no credits · `site`: the site's free
- * cap is hit and there are no credits · `paid-only`: the site gives no free images
- * (DAILY_IMAGE_LIMIT_PER_VISITOR=0) and there are no credits · `unavailable`: limits can't be checked */
-export type QuotaBlock = 'free' | 'site' | 'paid-only' | 'unavailable';
+export { QUOTA_MESSAGES, type QuotaBlock } from '../src/shared/packs.js';
+import type { QuotaBlock } from '../src/shared/packs.js';
 
 /** What the visitor has left; sent to the browser for the header and the buy prompt. */
 export interface Allowance {
@@ -32,13 +30,6 @@ export interface Allowance {
   /** the account is on UNLIMITED_IMAGE_EMAILS: no limits apply */
   unlimited: boolean;
 }
-
-export const QUOTA_MESSAGES: Record<QuotaBlock, string> = {
-  free: "You've used today's free images.",
-  site: "The site has used today's free images.",
-  'paid-only': 'Buy a pack to see this look. Bought images never expire.',
-  unavailable: 'Images are paused right now. Please try again later.',
-};
 
 function limits(env: Env) {
   const num = (raw: string | undefined, fallback: number) => {
@@ -53,18 +44,6 @@ function isUnlimited(env: Env, user: User | null): boolean {
   return onEmailList(env, 'UNLIMITED_IMAGE_EMAILS', user?.email);
 }
 
-/** The visitor's address, IPv6 trimmed to its /64 network. */
-function visitorAddress(request: Request): string {
-  const ip = clientIp(request).toLowerCase();
-  if (!ip.includes(':')) return ip;
-  // Expand "::" so the first four groups are the /64 prefix
-  const [head, tail = ''] = ip.split('::');
-  const h = head ? head.split(':') : [];
-  const t = tail ? tail.split(':') : [];
-  const groups = [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
-  return `${groups.slice(0, 4).join(':')}::/64`;
-}
-
 /** Today's counter keys: the connection, the account (when signed in), the site, credits. */
 function keys(request: Request, secret: string, userId: string | null) {
   const day = new Date().toISOString().slice(0, 10);
@@ -77,37 +56,63 @@ function keys(request: Request, secret: string, userId: string | null) {
   };
 }
 
-/** How much the visitor has left today, without using any; null when it can't be checked. */
-export async function allowance(env: Env, request: Request, secret: string, user: User | null): Promise<Allowance | null> {
+/** What `allowance` found out. */
+export interface AllowanceCheck {
+  /** How much the visitor has left today; null when it can't be checked. */
+  allowance: Allowance | null;
+  /** The whole site has given out today's free images (false when unknown). */
+  siteFull: boolean;
+  /** The results of the caller's `extra` commands, in order; null when they couldn't be run. */
+  extra: unknown[] | null;
+}
+
+/** How much the visitor has left today, without using any. `extra` commands (say, reading the
+ * account's details for /api/me) run in the same Redis round trip, since each one costs a request
+ * across the network; their results come back in `extra`. A null `secret` (the site isn't set up)
+ * reads as "can't be checked", but the extra commands still run. */
+export async function allowance(env: Env, request: Request, secret: string | null, user: User | null, extra: RedisArg[][] = []): Promise<AllowanceCheck> {
   const db = redis(env);
   const lim = limits(env);
-  if (isUnlimited(env, user)) return { freeLeft: lim.visitor, freePerDay: lim.visitor, credits: 0, unlimited: true };
-  if (!db) return isProduction(env) ? null : { freeLeft: lim.visitor, freePerDay: lim.visitor, credits: 0, unlimited: false };
-  const k = keys(request, secret, user?.id ?? null);
-  try {
-    const [ip, account, site, credits] = (await db.pipeline([['GET', k.ip], ['GET', k.user ?? k.ip], ['GET', k.site], ['GET', k.credits ?? k.site]])).map((v) => Number(v ?? 0));
-    const used = Math.max(ip, k.user ? account : 0);
-    return { freeLeft: site >= lim.site ? 0 : Math.max(0, lim.visitor - used), freePerDay: lim.visitor, credits: k.credits ? credits : 0, unlimited: false };
-  } catch (e) {
-    console.error('Allowance check failed', e);
-    return null;
+  const unlimited = isUnlimited(env, user);
+  // Unlimited accounts have nothing to count, so only the caller's commands go to Redis
+  const k = secret && db && !unlimited ? keys(request, secret, user?.id ?? null) : null;
+  const reads: RedisArg[][] = k ? [['GET', k.ip], ['GET', k.user ?? k.ip], ['GET', k.site], ['GET', k.credits ?? k.site]] : [];
+  const commands = [...reads, ...extra];
+  let results: unknown[] | null = null;
+  if (db && commands.length) {
+    try {
+      results = await db.pipeline(commands);
+    } catch (e) {
+      console.error('Allowance check failed', e);
+    }
   }
+  const check = { siteFull: false, extra: results ? results.slice(reads.length) : null };
+  if (!secret) return { ...check, allowance: null };
+  if (unlimited) return { ...check, allowance: { freeLeft: lim.visitor, freePerDay: lim.visitor, credits: 0, unlimited: true } };
+  if (!db) return { ...check, allowance: isProduction(env) ? null : { freeLeft: lim.visitor, freePerDay: lim.visitor, credits: 0, unlimited: false } };
+  if (!results || !k) return { ...check, allowance: null };
+  const [ip, account, site, credits] = results.slice(0, reads.length).map((v) => Number(v ?? 0));
+  const used = Math.max(ip, k.user ? account : 0);
+  return {
+    ...check,
+    siteFull: site >= lim.site,
+    allowance: { freeLeft: site >= lim.site ? 0 : Math.max(0, lim.visitor - used), freePerDay: lim.visitor, credits: k.credits ? credits : 0, unlimited: false },
+  };
 }
 
 /** Why images are blocked right now, or null if the visitor can make one. Read-only. */
 export async function quotaBlock(env: Env, request: Request, secret: string, user: User | null): Promise<QuotaBlock | null> {
-  const a = await allowance(env, request, secret, user);
+  const { allowance: a, siteFull } = await allowance(env, request, secret, user);
   if (!a) return 'unavailable';
   if (a.unlimited || a.freeLeft > 0 || a.credits > 0) return null;
   if (a.freePerDay === 0) return 'paid-only';
-  const db = redis(env);
-  const site = db ? Number((await db.command('GET', keys(request, secret, user?.id ?? null).site).catch(() => 0)) ?? 0) : 0;
-  return site >= limits(env).site ? 'site' : 'free';
+  return siteFull ? 'site' : 'free';
 }
 
 // Takes one free image if any is left today (counted on the connection, the account and the site),
 // else one paid credit. Atomic, so two renders at once can't both take the last image.
-// Returns 1 = free, 2 = credit, 0 = nothing left.
+// Returns 1 = free, 2 = credit; when nothing is left, why (see TAKE_BLOCKS), in the same order of
+// precedence as quotaBlock, so a blocked render costs no second trip to Redis to find out.
 const TAKE = `
 local ip, site = tonumber(redis.call('GET', KEYS[1]) or '0'), tonumber(redis.call('GET', KEYS[3]) or '0')
 local user = 0
@@ -122,7 +127,13 @@ if KEYS[4] ~= '' and tonumber(redis.call('GET', KEYS[4]) or '0') > 0 then
   redis.call('DECR', KEYS[4])
   return 2
 end
+if tonumber(ARGV[1]) == 0 then return -2 end
+if site >= tonumber(ARGV[2]) then return -1 end
 return 0`;
+
+/** TAKE's answers when nothing is left: no free images on this site at all (the per-visitor limit
+ * is 0), the site-wide cap reached, or this visitor's own free images used up. */
+const TAKE_BLOCKS: Record<number, QuotaBlock> = { [-2]: 'paid-only', [-1]: 'site', 0: 'free' };
 
 /** Takes one image from the allowance right before a render is paid for. Returns a block reason,
  * or a `refund` to call if the render then fails, so a failed image costs the visitor nothing. */
@@ -139,7 +150,8 @@ export async function takeImage(env: Env, request: Request, secret: string, user
     console.error('Allowance count failed', e);
     return { block: 'unavailable' };
   }
-  if (taken === 0) return { block: (await quotaBlock(env, request, secret, user)) ?? 'free' };
+  const block = TAKE_BLOCKS[taken];
+  if (block) return { block };
   const refund = async () => {
     try {
       if (taken === 2) await db.command('INCR', k.credits!);

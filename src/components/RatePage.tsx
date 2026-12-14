@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Me } from '../account.js';
-import { imageRequestFor } from '../outfitImage.js';
-import { outfitImageLink } from '../imageClient.js';
-import { nextItems, type QueueItem } from '../ratingQueue.js';
-import { ESSENCES, KIBBE, OCCASIONS, SEASONS, STYLES } from '../styleData.js';
-import type { Profile } from '../types.js';
+import type { Me } from '../client/account.js';
+import { imageRequestFor } from '../shared/outfitImage.js';
+import { outfitImageLink } from '../client/imageClient.js';
+import { nextItems, type QueueItem } from '../client/ratingQueue.js';
+import { ESSENCES, KIBBE, OCCASIONS, SEASONS, STYLES } from '../engine/styleData.js';
+import type { Profile } from '../shared/types.js';
 
 /* The private rating page (/rate): one outfit at a time, as an AI photo plus its piece list, with
  * four answers. Ratings are saved to the rater's account (worker/routes/ratings.ts). Only accounts on
@@ -51,17 +51,17 @@ interface Counts {
 
 const labelOf = (list: { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? id;
 
-/** "Grunge · Date · Romantic + Dramatic essence · Soft Autumn" */
-function profileLine(item: QueueItem): string {
+/** The rated profile as labelled facts: Aesthetic Grunge, Occasion Date, Kibbe Romantic, … */
+function profileFacts(item: QueueItem): [string, string][] {
   const p = item.profile;
-  return [
-    p.styles.map((s) => labelOf(STYLES, s)).join(', ') || 'No aesthetic',
-    labelOf(OCCASIONS, item.outfit.occasion),
-    [...p.kibbe.map((k) => `${labelOf(KIBBE, k)} Kibbe`), ...p.essences.map((e) => `${labelOf(ESSENCES, e)} essence`)].join(' + ') || 'No Kibbe or essence',
-    p.seasons.map((s) => labelOf(SEASONS, s)).join(', '),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const facts: [string, string][] = [
+    ['Aesthetic', p.styles.map((s) => labelOf(STYLES, s)).join(', ') || 'None'],
+    ['Occasion', labelOf(OCCASIONS, item.outfit.occasion)],
+    ['Kibbe', p.kibbe.map((k) => labelOf(KIBBE, k)).join(', ')],
+    ['Essence', p.essences.map((e) => labelOf(ESSENCES, e)).join(', ')],
+    ['Season', p.seasons.map((s) => labelOf(SEASONS, s)).join(', ')],
+  ];
+  return facts.filter(([, value]) => value);
 }
 
 /** The photo for one queue item, using the site's normal image route (cached, so revisiting is free) */
@@ -268,7 +268,7 @@ export function RatePage({ me, profile }: { me: Me | null; profile: Profile }) {
   if (status === 'forbidden')
     return (
       <div className="empty-state">
-        <h2>Not found</h2>
+        <h1>Not found</h1>
         <p>{me?.user ? 'This page is only for raters.' : 'Sign in with a rater account to use this page.'}</p>
         <p>
           <a href="/">Back to MyFashionInspo</a>
@@ -278,7 +278,7 @@ export function RatePage({ me, profile }: { me: Me | null; profile: Profile }) {
   if (status === 'error')
     return (
       <div className="empty-state">
-        <h2>Couldn't load ratings</h2>
+        <h1>Couldn't load ratings</h1>
         <p>Check your connection and reload the page.</p>
       </div>
     );
@@ -290,7 +290,7 @@ export function RatePage({ me, profile }: { me: Me | null; profile: Profile }) {
     <div className="rate">
       <div className="rate-head">
         <div>
-          <h2>Rate outfits</h2>
+          <h1>Rate outfits</h1>
           <p className="desc">
             Judge each look as an outfit. Rate how it goes together, not whether you'd wear it, unless the question
             asks about your type.
@@ -326,9 +326,17 @@ export function RatePage({ me, profile }: { me: Me | null; profile: Profile }) {
       ) : (
         <article className="outfit">
           <header className="outfit-head">
-            <p className="eyebrow">{item.question === 'type-fit' ? 'Your type' : 'Goes together?'}</p>
-            <h2>{question}</h2>
-            <p className="desc">{profileLine(item)}</p>
+            <div>
+              <p className="eyebrow">{item.question === 'type-fit' ? 'Type check' : 'Cohesion check'}</p>
+              <h2>{question}</h2>
+              <ul className="rate-profile" aria-label="Rated profile">
+                {profileFacts(item).map(([label, value]) => (
+                  <li key={label}>
+                    <span className="rate-profile-label">{label}</span> {value}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </header>
 
           <div className="outfit-body">

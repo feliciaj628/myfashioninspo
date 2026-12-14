@@ -19,6 +19,12 @@ UNLIMITED_IMAGE_EMAILS=
 # Optional: comma-separated account emails allowed to use the private /rate page
 RATER_EMAILS=
 
+# Optional: comma-separated account emails that can pick the home page's photos ("Use on home page")
+HOME_PHOTO_EMAILS=
+
+# Optional: comma-separated admin account emails (style presets in the profile panel)
+ADMIN_EMAILS=
+
 # Sign-in code emails (Resend). Leave empty locally: codes print to the dev console instead.
 RESEND_API_KEY=
 EMAIL_FROM=MyFashionInspo <login@myfashioninspo.com>

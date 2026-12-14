@@ -1,6 +1,6 @@
 import { dislikePatterns, violatesDislikes } from "./dislikes.js";
-import type { ImageRequest } from "./outfitImage.js";
-import type { ModelSize } from "./types.js";
+import { promptExclusions, type ImageRequest } from "../shared/outfitImage.js";
+import type { ModelSize } from "../shared/types.js";
 
 /** Pollinations model id (see https://gen.pollinations.ai/image/models) and output size. */
 export const IMAGE_MODEL = "zimage";
@@ -106,6 +106,7 @@ const OCCASION_SCENE: Record<string, string> = {
 export function buildPrompt(outfit: ImageRequest): { prompt: string; seed: number } {
   const disliked = dislikePatterns(outfit.dislikes);
   const allowed = (text: string) => !violatesDislikes(text, disliked);
+  const exclusions = promptExclusions(outfit.dislikes);
   // Image models default to short or 3/4 sleeves on cardigans and jackets, which leaves the
   // sleeves underneath poking out; sleeved layers are spelled out as long-sleeved
   const SLEEVED_LAYER = /\b(cardigan|jacket|blazer|coat|trench|shirt worn open|bolero)\b/i;
@@ -181,7 +182,7 @@ export function buildPrompt(outfit: ImageRequest): { prompt: string; seed: numbe
       // Users also saw coats worn off the shoulders, sleeves empty. Over off-shoulder and strapless
       // dresses that happened on 8 of 8 renders even with "both arms are in the sleeves"; saying the
       // layer sits on and covers both shoulders fixed 8 of 8 (and didn't change jackets over halters).
-      const arms = SLEEVED_LAYER.test(layer.label) ? ` The ${layerNoun} sits squarely on both shoulders and covers them, with both arms through its sleeves down to the wrists; one hand holds the bag and the other hangs relaxed at her side, both hands fully visible.` : "";
+      const arms = SLEEVED_LAYER.test(layer.label) ? ` The ${layerNoun} sits squarely on both shoulders and covers them, with both arms through its sleeves down to the wrists; one hand holds the bag and the other hand rests lightly on her hip, both hands fully visible.` : "";
       lines.push(`Outer layer over the ${innerRef}: ${describe(layer)}, ${opening} at the front so the ${innerRef} shows; they are two separate garments.${arms}`);
     }
   }
@@ -203,14 +204,20 @@ export function buildPrompt(outfit: ImageRequest): { prompt: string; seed: numbe
   const scene = OCCASION_SCENE[outfit.occasion] ?? OCCASION_SCENE.everyday;
   const casual = ["everyday", "weekend"].includes(outfit.occasion);
 
+  // The stance is spelled out as body positions: "standing facing the camera" drew a stiff catalog
+  // stance (arms straight down, feet together), and "a relaxed, natural pose, weight shifted onto
+  // one leg" still did on 4 of 4 renders. This wording bent an elbow and moved a foot forward on 4
+  // of 4 with the garments unchanged; "mid-stride walking" moved more but turned a skirt into
+  // trousers on 1 of 4.
   const prompt =
-    `Full-length fashion lookbook photo of a ${modelTerms(outfit.modelSize, outfit.kibbe)} standing facing the camera, ` +
+    `Full-length fashion lookbook photo of a ${modelTerms(outfit.modelSize, outfit.kibbe)} standing toward the camera in a relaxed street-style pose: weight on one leg, the other knee softly bent with that foot a little forward, hips angled slightly, one elbow bent, ` +
     `entire body in frame from head to feet, wearing a ${scene}. ${lines.join(" ")} ` +
     (vibe ? `Overall style: ${vibe}. ` : "") +
     (casual ? "Not formal, not eveningwear, no gown. " : "") +
     // Dislikes also act as explicit exclusions, since filtering alone can't stop the model from
-    // inventing a garment (a disliked ugg-style boot even when the outfit only says "platform boots")
-    (disliked.length ? `Strictly without: ${outfit.dislikes.filter((d) => d.trim()).join(", ")}. ` : "") +
+    // inventing a garment (a disliked ugg-style boot even when the outfit only says "platform boots").
+    // Only their catalog words are named, so a dislike can't add its own text to the prompt.
+    (exclusions.length ? `Strictly without: ${exclusions.join(", ")}. ` : "") +
     `${backdrop}, soft even lighting, sharp focus on the clothing, realistic fabric texture, photorealistic`;
   return { prompt, seed };
 }

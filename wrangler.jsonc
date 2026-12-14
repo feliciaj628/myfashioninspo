@@ -3,13 +3,17 @@
   "name": "mfi",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-10-08",
-  // Static site: the built React app. Every non-/api/ path is served from it, falling back to
-  // index.html; /api/* always reaches the Worker first.
+  // Static site: the built React app. The Worker runs first for every request (worker/site.ts):
+  // it redirects www and http to https://myfashioninspo.com, gives each page its title and the
+  // security headers, caches /assets/* for a year, and answers unknown paths with a real 404.
   "assets": {
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": true,
     "binding": "ASSETS",
   },
+  // Pictures of saved outfits, copied here when a look is saved so revisiting it renders nothing.
+  // Create once: `npx wrangler r2 bucket create mfi-saved-images`. Local dev uses a local copy.
+  "r2_buckets": [{ "binding": "SAVED_IMAGES", "bucket_name": "mfi-saved-images" }],
   // The site's domains. Cloudflare creates their DNS records and HTTPS certificates on deploy; any
   // existing A/AAAA/CNAME record for these names must be deleted in the dashboard first.
   "routes": [
@@ -21,7 +25,11 @@
   "vars": {
     "ENVIRONMENT": "production",
     "EMAIL_FROM": "MyFashionInspo <login@myfashioninspo.com>",
+    "SITE_URL": "https://myfashioninspo.com",
     "GITHUB_REPO": "feliciaj628/myfashioninspo",
   },
   "observability": { "enabled": true },
+  // Daily at 12:00 UTC: birthday images and emails (worker/birthday.ts). Noon UTC is the same date
+  // from UTC-12 to UTC+11, so it lands on the birthday almost everywhere.
+  "triggers": { "crons": ["0 12 * * *"] },
 }

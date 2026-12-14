@@ -18,6 +18,9 @@ const LOOK_ALIKES: Record<string, string[]> = {
   fringe: ['tassel', 'tasseled'],
 };
 
+/** Every material word above, for the words the image prompt may name as exclusions. */
+export const LOOK_ALIKE_WORDS: readonly string[] = [...new Set(Object.entries(LOOK_ALIKES).flatMap(([k, v]) => [k, ...v.flatMap((s) => s.split(/[\s-]+/))]))];
+
 const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Words of one phrase as a pattern: each word at a word start, plural or not, other words
